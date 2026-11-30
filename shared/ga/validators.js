@@ -260,7 +260,7 @@
   const sameDay = (a, b) => a && b && a.y === b.y && a.m === b.m && a.d === b.d;
   const REQUEST_WORD = /\b(confirm(?:s|ed|ing)?|check(?:s|ed|ing)?|verif(?:y|ies|ied|ying)|ask(?:s|ed|ing)?|clarif(?:y|ies|ied|ying))\b/i;
   const DATE_REFERENCE = /\bdate\b|03\/04\/26/i;
-  const AMBIGUITY_CUE = /\b(ambiguous|ambiguity|confus(?:e|ed|ing)|unclear|format|mean(?:s|ing)?|supposed|which|whether|could|read|interpret(?:ed|ation)?|day[- ]first|month[- ]first)\b/i;
+  const AMBIGUITY_CUE = /\b(ambiguous|ambiguity|confus(?:e|ed|ing)|unclear|format|mean(?:s|ing)?|supposed|which|whether|could|read|interpret(?:ed|ation)?|day[- ]first|month[- ]first|correct|clarif(?:y|ication)|or)\b/i;
   const QUESTION_START = /\b(is|are|does|do|should|which|what|how|could|would|can|may)\b/i;
   const EXPLICIT_MONTH_DATE = /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+\d{1,2}\b|\b\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i;
   const ALTERNATIVE_READING = /\bor\b|\b(?:both|either)\b/i;
@@ -268,7 +268,7 @@
   // Learners may use a request verb OR a natural question that signals uncertainty/format.
   const t3Clarification = (v) => {
     const t = str(v);
-    const hasRequest = REQUEST_WORD.test(t);
+    const hasRequest = REQUEST_WORD.test(t) && AMBIGUITY_CUE.test(t);
     const asksAmbiguity = /\?/.test(t) && QUESTION_START.test(t) && AMBIGUITY_CUE.test(t);
     const guessesOneReading = EXPLICIT_MONTH_DATE.test(t) && !ALTERNATIVE_READING.test(t);
     return wordCount(t) >= 6 && DATE_REFERENCE.test(t) && (hasRequest || asksAmbiguity) && !guessesOneReading;
