@@ -259,11 +259,20 @@
   }
   const sameDay = (a, b) => a && b && a.y === b.y && a.m === b.m && a.d === b.d;
   const REQUEST_WORD = /\b(confirm(?:s|ed|ing)?|check(?:s|ed|ing)?|verif(?:y|ies|ied|ying)|ask(?:s|ed|ing)?|clarif(?:y|ies|ied|ying))\b/i;
-  // The learner must identify the date as needing confirmation and make a clear request.
-  // Do not require them to state both possible interpretations: that detail is not required
-  // by the learner-facing instructions, and a reasonable clarification request is sufficient.
   const DATE_REFERENCE = /\bdate\b|03\/04\/26/i;
-  const t3Clarification = (v) => wordCount(v) >= 6 && REQUEST_WORD.test(str(v)) && DATE_REFERENCE.test(str(v));
+  const AMBIGUITY_CUE = /\b(ambiguous|ambiguity|confus(?:e|ed|ing)|unclear|format|mean(?:s|ing)?|supposed|which|whether|could|read|interpret(?:ed|ation)?|day[- ]first|month[- ]first)\b/i;
+  const QUESTION_START = /\b(is|are|does|do|should|which|what|how|could|would|can|may)\b/i;
+  const EXPLICIT_MONTH_DATE = new RegExp(\`\\\\b(?:\${MONTHS})\\\\.?\\\\s+\\\\d{1,2}\\\\b|\\\\b\\\\d{1,2}\\\\s+(?:\${MONTHS})\\\\b\`, "i");
+  const ALTERNATIVE_READING = /\bor\b|\b(?:both|either)\b/i;
+  // A one-sided named-date guess is not a clarification: ask without choosing a reading.
+  // Learners may use a request verb OR a natural question that signals uncertainty/format.
+  const t3Clarification = (v) => {
+    const t = str(v);
+    const hasRequest = REQUEST_WORD.test(t);
+    const asksAmbiguity = /\?/.test(t) && QUESTION_START.test(t) && AMBIGUITY_CUE.test(t);
+    const guessesOneReading = EXPLICIT_MONTH_DATE.test(t) && !ALTERNATIVE_READING.test(t);
+    return wordCount(t) >= 6 && DATE_REFERENCE.test(t) && (hasRequest || asksAmbiguity) && !guessesOneReading;
+  };
 
   /* ---------------- Final Project Task 8 options (feedback is also the copy check) ---------------- */
   const FP_T8 = {
