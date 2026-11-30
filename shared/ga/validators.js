@@ -262,7 +262,7 @@
   const DATE_REFERENCE = /\bdate\b|03\/04\/26/i;
   const AMBIGUITY_CUE = /\b(ambiguous|ambiguity|confus(?:e|ed|ing)|unclear|format|mean(?:s|ing)?|supposed|which|whether|could|read|interpret(?:ed|ation)?|day[- ]first|month[- ]first)\b/i;
   const QUESTION_START = /\b(is|are|does|do|should|which|what|how|could|would|can|may)\b/i;
-  const EXPLICIT_MONTH_DATE = new RegExp(\`\\\\b(?:\${MONTHS})\\\\.?\\\\s+\\\\d{1,2}\\\\b|\\\\b\\\\d{1,2}\\\\s+(?:\${MONTHS})\\\\b\`, "i");
+  const EXPLICIT_MONTH_DATE = /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+\d{1,2}\b|\b\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i;
   const ALTERNATIVE_READING = /\bor\b|\b(?:both|either)\b/i;
   // A one-sided named-date guess is not a clarification: ask without choosing a reading.
   // Learners may use a request verb OR a natural question that signals uncertainty/format.
