@@ -163,7 +163,8 @@ test("Final Project Task 3: the answer key and other consistent formats pass", (
                    "Which format is 03/04/26 using?",
                    "Should I write 03/04/26 as April 3 or March 4?",
                    "I'm not sure what 03/04/26 means—is it April or March?",
-                   "Please clarify whether 03/04/26 is day-first or month-first."]) {
+                   "Please clarify whether 03/04/26 is day-first or month-first.",
+                   "Please confirm if 03/04/26 is correct before I format it."]) {
     assert.deepStrictEqual(t3Miss(t3With("R5", { clarification: c })), [], c);
   }
 });
