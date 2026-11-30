@@ -259,9 +259,11 @@
   }
   const sameDay = (a, b) => a && b && a.y === b.y && a.m === b.m && a.d === b.d;
   const REQUEST_WORD = /\b(confirm(?:s|ed|ing)?|check(?:s|ed|ing)?|verif(?:y|ies|ied|ying)|ask(?:s|ed|ing)?|clarif(?:y|ies|ied|ying))\b/i;
-  const READ_3_APRIL = /\b(3(?:rd)?\s+(?:of\s+)?april|april\s+3(?:rd)?)\b|\b2026-04-03\b/i;
-  const READ_4_MARCH = /\b(4(?:th)?\s+(?:of\s+)?march|march\s+4(?:th)?)\b|\b2026-03-04\b/i;
-  const t3Clarification = (v) => wordCount(v) >= 6 && REQUEST_WORD.test(str(v)) && READ_3_APRIL.test(str(v)) && READ_4_MARCH.test(str(v));
+  // The learner must identify the date as needing confirmation and make a clear request.
+  // Do not require them to state both possible interpretations: that detail is not required
+  // by the learner-facing instructions, and a reasonable clarification request is sufficient.
+  const DATE_REFERENCE = /\bdate\b|03\/04\/26/i;
+  const t3Clarification = (v) => wordCount(v) >= 6 && REQUEST_WORD.test(str(v)) && DATE_REFERENCE.test(str(v));
 
   /* ---------------- Final Project Task 8 options (feedback is also the copy check) ---------------- */
   const FP_T8 = {
