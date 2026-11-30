@@ -157,8 +157,13 @@ test("Final Project Task 3: the answer key and other consistent formats pass", (
   for (const c of ["Can you check with the customer whether 03/04/26 is 3 April or 4 March 2026?",
                    "Please confirm the date: it could be April 3 or March 4, 2026, depending on the format used.",
                    "Need to verify this date with Ana, because it might mean 3rd April or 4th March.",
-                   "Hi, the date is a bit confusing, so I left it as it is. Can you clarify this for me so I can proceed with the task, or should I leave it like this?",
-                   "Please confirm the date because its format is ambiguous and I want to avoid changing it incorrectly."]) {
+                   "Hi, the date is a bit confusing, so I left it as it is. Can you clarify this for me so I can proceed with the task, or you want me to leave it like this?",
+                   "Please confirm the date because its format is ambiguous and I want to avoid changing it incorrectly.",
+                   "Is 03/04/26 supposed to be April 3 or March 4?",
+                   "Which format is 03/04/26 using?",
+                   "Should I write 03/04/26 as April 3 or March 4?",
+                   "I'm not sure what 03/04/26 means—is it April or March?",
+                   "Please clarify whether 03/04/26 is day-first or month-first."]) {
     assert.deepStrictEqual(t3Miss(t3With("R5", { clarification: c })), [], c);
   }
 });
@@ -178,9 +183,19 @@ test("Final Project Task 3: each wrong value or flag fails its check (field-leve
   assert.ok(has(numeric, /^Dates/), "numeric day/month target format");
   for (const d of ["2026-04-03", "2026-03-04", "3 April 2026", "", "03/04/26 (confirm)"]) assert.ok(has(t3With("R5", { date: d }), /can't be read safely/), `R5 date ${d}`);
   for (const c of ["", "please confirm", "Could be 3 April or 4 March 2026 depending on format.",
-                   "confirm confirm confirm April March 3 4", "Please check this for me."]) {
-    assert.ok(has(t3With("R5", { clarification: c }), /can't be read safely/), `R5 clarification "${c}"`);
+                   "confirm confirm confirm April March 3 4", "Please check this for me.",
+                   "Please confirm whether the date is 3 April 2026.",
+                   "Please confirm this date with the customer soon.",
+                   "Can you check the delivery date on this order?"]) {
+    assert.ok(has(t3With("R5", { clarification: c }), /can't be read safely/), \`R5 clarification "\${c}"\`);
   }
+  // Cross-field protections: a valid clarification cannot compensate for changing R5's date
+  // or omitting the required ambiguous-date flag.
+  const validClarification = "Is 03/04/26 supposed to be April 3 or March 4?";
+  assert.ok(has(t3With("R5", { clarification: validClarification, date: "2026-04-03" }), /can't be read safely/),
+    "R5 date must remain exactly as supplied even when clarification is valid");
+  assert.ok(has(t3With("R5", { clarification: validClarification, flag: "none" }), /^Missing information/),
+    "R5 must retain the ambiguous-date flag even when clarification is valid");
   assert.ok(has(t3With("R1", { flag: "none" }), /^Missing information/), "R1 unflagged");
   assert.ok(has(t3With("R5", { flag: "none" }), /^Missing information/), "R5 unflagged");
   assert.ok(has(t3With("R2", { flag: "duplicate", duplicateOf: "R3" }), /^The duplicate/), "both flagged");
