@@ -188,7 +188,7 @@ test("Final Project Task 3: each wrong value or flag fails its check (field-leve
                    "Please confirm whether the date is 3 April 2026.",
                    "Please confirm this date with the customer soon.",
                    "Can you check the delivery date on this order?"]) {
-    assert.ok(has(t3With("R5", { clarification: c }), /can't be read safely/), \`R5 clarification "\${c}"\`);
+    assert.ok(has(t3With("R5", { clarification: c }), /can't be read safely/), `R5 clarification "${c}"`);
   }
   // Cross-field protections: a valid clarification cannot compensate for changing R5's date
   // or omitting the required ambiguous-date flag.
