@@ -164,7 +164,19 @@ test("Final Project Task 3: the answer key and other consistent formats pass", (
                    "Should I write 03/04/26 as April 3 or March 4?",
                    "I'm not sure what 03/04/26 means—is it April or March?",
                    "Please clarify whether 03/04/26 is day-first or month-first.",
-                   "Please confirm if 03/04/26 is correct before I format it."]) {
+                   "Please confirm if 03/04/26 is correct before I format it.",
+                   // Natural wordings without a question mark or the word "date"
+                   "Date is ambiguous — need confirmation from the client before updating.",
+                   "Not sure if the date is in day/month or month/day format, please advise.",
+                   "The day and month order is unclear here, please confirm.",
+                   "Please ask the customer which date they meant for this order.",
+                   "Please confirm with the customer if the date is March or April.",
+                   "Is the date 2026-04-03 or 2026-03-04? Please confirm with Ana.",
+                   "The date may be read two ways, so please confirm it with the customer.",
+                   // Accepted by the earlier rule (no word "date"): must stay valid so stored answers
+                   // and issued certificates are not re-locked by the certificate page's re-check
+                   "Please confirm: is it 3 April or 4 March for Ana's record?",
+                   "3 April or 4 March? Please confirm with the customer please."]) {
     assert.deepStrictEqual(t3Miss(t3With("R5", { clarification: c })), [], c);
   }
 });
@@ -187,7 +199,18 @@ test("Final Project Task 3: each wrong value or flag fails its check (field-leve
                    "confirm confirm confirm April March 3 4", "Please check this for me.",
                    "Please confirm whether the date is 3 April 2026.",
                    "Please confirm this date with the customer soon.",
-                   "Can you check the delivery date on this order?"]) {
+                   "Can you check the delivery date on this order?",
+                   // "or" / "which" / "whether" alone are not uncertainty about the date
+                   "Please confirm the order date or the customer name.",
+                   "Can you check the date or the phone number for me?",
+                   "Can you confirm whether the date is right or wrong?",
+                   "Can you check the date and the phone, which are both here?",
+                   "Can you clarify this date with the customer please?",
+                   // One-sided guesses, even with "or" or an ambiguity word
+                   "Please confirm whether the date is April 3 or later.",
+                   "The date is ambiguous so I changed it to 3 April 2026, please confirm.",
+                   "Please confirm the date is 2026-04-03.",
+                   "Please check the March and April invoices for me."]) {
     assert.ok(has(t3With("R5", { clarification: c }), /can't be read safely/), `R5 clarification "${c}"`);
   }
   // Cross-field protections: a valid clarification cannot compensate for changing R5's date
