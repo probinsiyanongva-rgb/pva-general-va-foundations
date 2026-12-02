@@ -34,7 +34,7 @@ async function fillRecord(page, id, values) {
   }
   if (values.flag) await p.getByLabel(`Flag — record ${id}`, { exact: true }).selectOption({ label: values.flag });
   if (values.dup) await p.getByLabel(`Duplicate of — record ${id}`, { exact: true }).selectOption({ label: values.dup });
-  if (values.clarification !== undefined) await p.getByLabel(`Clarification (optional — what needs confirming?) — record ${id}`, { exact: true }).fill(values.clarification);
+  if (values.clarification !== undefined) await p.getByLabel(`Clarification note — what needs confirming? — record ${id}`, { exact: true }).fill(values.clarification);
 }
 const complete = async (page) => expect(panel(page).locator(".ga-structure .ga-status").first()).toHaveText(/Required parts complete|All scheduling rules met/);
 

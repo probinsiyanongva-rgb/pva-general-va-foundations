@@ -866,7 +866,7 @@
         h("div", { class: "ga-record-flags" },
           h("div", { class: "ga-field" }, h("label", { for: fid }, "Flag", h("span", { class: "ga-visually-hidden" }, ` — record ${rec.id}`)), els.flag),
           dupWrap),
-        h("div", { class: "ga-field" }, h("label", { for: cid }, "Clarification (optional — what needs confirming?)", h("span", { class: "ga-visually-hidden" }, ` — record ${rec.id}`)), els.clarification));
+        h("div", { class: "ga-field" }, h("label", { for: cid }, "Clarification note — what needs confirming?", h("span", { class: "ga-visually-hidden" }, ` — record ${rec.id}`)), els.clarification));
       container.append(h("section", { class: "ga-record", "aria-labelledby": hid }, h("h4", { class: "ga-record-title", id: hid }, `Record ${rec.id}`), originalPanel(rec, oid), edit));
       return { id: rec.id, els };
     });

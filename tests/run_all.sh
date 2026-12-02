@@ -8,9 +8,10 @@ cd "$(dirname "$0")"
 
 echo "== Branch safety (NT-08)"
 # Protected branches must never move during the v2.0 build.
+# `production` is not pinned: it moves with every release (v2.0 shipped Nov 2026), so pinning it
+# made this script fail after each merge. Its pre-v2.0 state is kept as production-rollback-pre-v2.0.
 declare -A EXPECTED=(
   [main]=5778df53ba90b3d60e2f3d61658dfa8fb43e8225
-  [production]=bc7272e9af3ae32fc52e166e75c041fd1905311c
   [rc/v2.0-migration]=d256c62f7fd0bee4aded284ebc449d08afa0d0c8
 )
 if REMOTE=$(git ls-remote --heads origin 2>/dev/null); then
