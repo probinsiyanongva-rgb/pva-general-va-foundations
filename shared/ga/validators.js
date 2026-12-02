@@ -612,7 +612,7 @@
         c("Status: written the same way on every record", statusOk),
         c("Emails kept exactly as they were; none invented", emailOk),
         c("Dates: one unambiguous format, the same date as the original", datesOk),
-        c("A date that can't be read safely is kept and marked for confirmation", ambiguousOk),
+        c("A date that can't be read safely is kept, flagged, and explained in a clarification note", ambiguousOk),
         c("Missing information and unreadable dates are flagged", flaggedOk),
         c("The duplicate: exactly one record flagged, both kept", duplicateOk),
         c("No other record is flagged", othersOk),
