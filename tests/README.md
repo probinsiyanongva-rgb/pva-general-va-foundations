@@ -12,7 +12,7 @@ PVA_BASE_URL=https://<preview>.pages.dev ./run_all.sh   # against a Cloudflare p
 
 | File | Covers |
 | --- | --- |
-| `run_all.sh` | NT-08 branch safety: `main`, `production`, `rc/v2.0-migration` must not move |
+| `run_all.sh` | NT-08 branch safety: `main` and `rc/v2.0-migration` must not move (`production` moves with each release) |
 | `unit/cs-isolation.test.js` | RT-36 (files): Customer Support files and the shared files it loads are byte-identical to the baseline |
 | `e2e/customer-support-baseline.spec.js` | RT-36 (behaviour): every Customer Support page renders as on the baseline |
 | `e2e/site-integrity.spec.js` | Internal links, Cloudflare headers, 404 page |
