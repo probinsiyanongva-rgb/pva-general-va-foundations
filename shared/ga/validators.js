@@ -610,16 +610,18 @@
       // In the Final Project the business owner is a real assignee, so "Owner" counts here.
       const fpOwner = (t) => meaningfulOwner(t) || /^\s*(the\s+)?(business\s+)?owner\s*$/i.test(str(t));
       const valid = rows.filter((r) => fpOwner(r.owner) && PRIORITIES.includes(norm(r.priority)) && STATUSES.includes(norm(r.status)) && wordCount(r.next) >= 2);
-      // Q4: the note must identify the real conflict (installation vs insurance renewal) and ask the owner to decide.
+      // The conflict note is a structural check, not a fixed answer-key check.
+      // Accept different legitimate task examples and natural ways of asking the client to prioritize.
       const note = str(obj(a).conflictNote);
-      const namesBoth = /\binstall(?:ation|ations|ing|ed|s)?\b/i.test(note) && /\b(insurance|renewal)\b/i.test(note);
-      const asksOwner = /\bowner(?:'s|’s)?\b/i.test(note) && /\b(ask(?:s|ed|ing)?|confirm(?:s|ed|ing)?|decid(?:e|es|ed|ing)|decision|choos(?:e|es|ing)|chose|prioriti[sz](?:e|es|ed|ing)|check(?:s|ed|ing)? with)\b/i.test(note);
+      const describesConflict = /\\b(compete|conflict|clash|overlap|both|same time|one at a time|cannot work on both|can't work on both)\\b/i.test(note);
+      const asksForPriority = /\\b(owner(?:'s|’s)?|your instruction|your direction|you to decide|client)\\b/i.test(note)
+        && /\\b(ask(?:s|ed|ing)?|confirm(?:s|ed|ing)?|decid(?:e|es|ed|ing)|decision|choos(?:e|es|ing)|chose|prioriti[sz](?:e|es|ed|ing)|which task|check(?:s|ed|ing)? with)\\b/i.test(note);
       return result([
         c("At least 3 tasks of your own (besides the examples)", rows.length >= 3),
         c("Each has an owner (a name or role), priority, status and next action", rows.length >= 3 && valid.length === rows.length),
         c("At least one dependency noted", rows.some((r) => wordCount(r.dependency) >= 2)),
-        c("The conflict is explained (10+ words) and names both competing tasks", wordCount(note) >= 10 && namesBoth),
-        c("The note asks the owner to decide", asksOwner),
+        c("A genuine conflict is explained (10+ words)", wordCount(note) >= 10 && describesConflict),
+        c("The note asks the owner to decide or prioritize", asksForPriority),
       ]);
     },
     "fp-t7"(a) {
