@@ -201,13 +201,19 @@ test("Final Project Task 3: every untouched record fails at least one check unde
   }
 });
 
-test("Final Project Task 6: accepts genuine conflicts and natural owner-priority requests", () => {
+test("Final Project Task 6: matches editable example names and accepts natural owner-priority requests", () => {
   const base = GOOD["fp-t6"];
-  const note = (conflictNote) => ok("fp-t6", { ...base, conflictNote }).missing;
+  const note = (conflictNote, rows = base.rows) => ok("fp-t6", { ...base, rows, conflictNote }).missing;
   assert.deepStrictEqual(note("Both the installation start and the insurance renewal need the owner on Thursday morning; please choose which one should move."), []);
-  assert.deepStrictEqual(note("Schedule customer walk-through and Prepare price comparison for supplier call compete because both need my full focus, but I can only work on one at a time. If both replies come in together, rushing both could mean careless mistakes, missed details, or late work — and that could hurt our customer experience or our supplier meeting. I will wait for your instruction. Which task should I prioritize?"), []);
-  assert.ok(note("Two tasks compete for Thursday morning so something has to move to another day.").some((m) => /asks the owner/.test(m)));
-  assert.ok(note("I will ask the owner which task to prioritize.").some((m) => /genuine conflict/.test(m)));
+  const charmagneRows = base.rows.map((r, i) => i === 0
+    ? { ...r, task: "Schedule customer walk-through" }
+    : i === 1
+      ? { ...r, task: "Prepare price comparison for supplier call" }
+      : r);
+  const charmagneAnswer = "Schedule customer walk-through and Prepare price comparison for supplier call compete because both need my full focus, but I can only work on one at a time. If both replies come in together, rushing both could mean careless mistakes, missed details, or late work — and that could hurt our customer experience or our supplier meeting. I will wait for your instruction. Which task should I prioritize?";
+  assert.deepStrictEqual(note(charmagneAnswer, charmagneRows), []);
+  assert.ok(note("Two tasks compete for Thursday morning so something has to move to another day.").some((m) => /refers to both example tasks/.test(m)));
+  assert.ok(note("The installation and the insurance renewal clash on Thursday morning, I will move the renewal.").some((m) => /asks the owner/.test(m)));
   const rows = (owner) => ok("fp-t6", { ...base, rows: base.rows.map((r, i) => (i === 3 ? { ...r, owner } : r)) }).missing;
   for (const o of ["Owner", "the owner", "VA", "Dan (owner)"]) assert.deepStrictEqual(rows(o), [], o);
   for (const o of ["xy", "tbd", "n/a", ""]) assert.ok(rows(o).some((m) => /owner \\(a name or role\\)/.test(m)), o);
