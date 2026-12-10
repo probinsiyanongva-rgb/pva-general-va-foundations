@@ -61,9 +61,9 @@
 
   const MONTHS = "jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december";
   const DAYS = "mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday";
-  const TIME_RE = new RegExp(`\b(\\d{1,2}(:\\d{2})?\\s?(am|pm|a\\.m\\.|p\\.m\\.)|\\d{1,2}:\\d{2}|noon|midnight|eod|end of day)\b`, "i");
-  const DATE_RE = new RegExp(`(\b\\d{4}-\\d{1,2}-\\d{1,2}\b|\b\\d{1,2}/\\d{1,2}(/\\d{2,4})?\b|\b(${MONTHS})\\.?\\s+\\d{1,2}\b|\b\\d{1,2}\\s+(${MONTHS})\b)`, "i");
-  const DAYWORD_RE = new RegExp(`\b(today|tomorrow|tonight|this (morning|afternoon|week)|next week|${DAYS})\b`, "i");
+  const TIME_RE = new RegExp(`\\b(\\d{1,2}(:\\d{2})?\\s?(am|pm|a\\.m\\.|p\\.m\\.)|\\d{1,2}:\\d{2}|noon|midnight|eod|end of day)\\b`, "i");
+  const DATE_RE = new RegExp(`(\\b\\d{4}-\\d{1,2}-\\d{1,2}\\b|\\b\\d{1,2}/\\d{1,2}(/\\d{2,4})?\\b|\\b(${MONTHS})\\.?\\s+\\d{1,2}\\b|\\b\\d{1,2}\\s+(${MONTHS})\\b)`, "i");
+  const DAYWORD_RE = new RegExp(`\\b(today|tomorrow|tonight|this (morning|afternoon|week)|next week|${DAYS})\\b`, "i");
   const hasTime = (t) => TIME_RE.test(str(t));
   // D6: a time zone is a UTC/GMT offset, a zone abbreviation, or a real word of 3+ letters
   // (a city, a country, "client's local time"). Not "ok", "tbd" or "n/a".
@@ -94,9 +94,9 @@
       const a = +m[1], b = +m[2], y = m[3] ? +m[3] : undefined;
       if (validDay(a, b, y) || validDay(b, a, y)) return true;
     }
-    const dm = new RegExp(`\b(\\d{1,2})\\s+(${MONTHS})\b\\.?(?:,?\\s+(\\d{4}))?`, "gi");
+    const dm = new RegExp(`\\b(\\d{1,2})\\s+(${MONTHS})\\b\\.?(?:,?\\s+(\\d{4}))?`, "gi");
     while ((m = dm.exec(text))) if (validDay(+m[1], monthOf(m[2]), m[3] ? +m[3] : undefined)) return true;
-    const md = new RegExp(`\b(${MONTHS})\\.?\\s+(\\d{1,2})\b(?:,?\\s+(\\d{4}))?`, "gi");
+    const md = new RegExp(`\\b(${MONTHS})\\.?\\s+(\\d{1,2})\\b(?:,?\\s+(\\d{4}))?`, "gi");
     while ((m = md.exec(text))) if (validDay(+m[2], monthOf(m[1]), m[3] ? +m[3] : undefined)) return true;
     return false;
   }
