@@ -610,9 +610,17 @@
       // In the Final Project the business owner is a real assignee, so "Owner" counts here.
       const fpOwner = (t) => meaningfulOwner(t) || /^\s*(the\s+)?(business\s+)?owner\s*$/i.test(str(t));
       const valid = rows.filter((r) => fpOwner(r.owner) && PRIORITIES.includes(norm(r.priority)) && STATUSES.includes(norm(r.status)) && wordCount(r.next) >= 2);
-      // The conflict note is a structural check, not a fixed answer-key check.
-      // Accept different legitimate task examples and natural ways of asking the client to prioritize.
+      // Match the conflict note to the example task names as currently shown/edited in the table.
+      // Do not hard-code the original sample wording: learners may rename an example task.
       const note = str(obj(a).conflictNote);
+      const exampleRows = rowsOf(a).filter((r) => r.example === true && str(r.task).trim());
+      const noteWords = new Set(wordsOf(note));
+      const stopTaskWords = new Set("owner attends attending start starts approved approve the and for with from into on at of to a an this that their both task tasks".split(" "));
+      const referencesBothExamples = exampleRows.length >= 2 && exampleRows.every((r) => {
+        const terms = wordsOf(r.task).filter((w) => w.length >= 4 && !stopTaskWords.has(w));
+        const shared = terms.filter((w) => noteWords.has(w)).length;
+        return terms.length > 0 && shared >= Math.min(2, terms.length);
+      });
       const describesConflict = /\\b(compete|conflict|clash|overlap|both|same time|one at a time|cannot work on both|can't work on both)\\b/i.test(note);
       const asksForPriority = /\\b(owner(?:'s|’s)?|your instruction|your direction|you to decide|client)\\b/i.test(note)
         && /\\b(ask(?:s|ed|ing)?|confirm(?:s|ed|ing)?|decid(?:e|es|ed|ing)|decision|choos(?:e|es|ing)|chose|prioriti[sz](?:e|es|ed|ing)|which task|check(?:s|ed|ing)? with)\\b/i.test(note);
@@ -620,7 +628,7 @@
         c("At least 3 tasks of your own (besides the examples)", rows.length >= 3),
         c("Each has an owner (a name or role), priority, status and next action", rows.length >= 3 && valid.length === rows.length),
         c("At least one dependency noted", rows.some((r) => wordCount(r.dependency) >= 2)),
-        c("A genuine conflict is explained (10+ words)", wordCount(note) >= 10 && describesConflict),
+        c("The conflict is explained (10+ words) and refers to both example tasks", wordCount(note) >= 10 && describesConflict && referencesBothExamples),
         c("The note asks the owner to decide or prioritize", asksForPriority),
       ]);
     },
