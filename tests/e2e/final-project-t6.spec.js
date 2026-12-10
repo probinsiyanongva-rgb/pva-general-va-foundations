@@ -62,6 +62,9 @@ test("Task 6: the two example rows are read-only for a new learner; learner rows
     await task.click(); await page.keyboard.type("XYZ");
     await expect(task).toHaveValue(ORIGINAL[i]);
   }
+  await panel(page).getByLabel(NOTE).fill(WEAK); // failing note: no restore hint for unchanged examples
+  await page.waitForTimeout(900);
+  await expect(panel(page).locator(".ga-restore-hint")).toBeHidden();
   await FP_STEPS[7](page); // fills three learner rows and a valid note
   const own = panel(page).locator('.ga-row:not([data-example="true"])').first();
   await expect(own.getByLabel(/^Task/)).toBeEditable();
@@ -94,11 +97,18 @@ test("Task 6: example rows changed before the lock are kept as saved, and can be
   expect(r.next).toBe(false); expect(r.tag).toBe(2);
   expect(r.ex).toEqual(["Schedule customer walk-through", "Prepare price comparison for supplier call"]);
   expect(r.lines.filter((l) => /Missing/.test(l))).toEqual([expect.stringMatching(/explains why they compete/)]);
+  // The rejection feedback tells the learner to use the restore option
+  const hint = panel(page).locator(".ga-structure .ga-restore-hint");
+  await expect(hint).toBeVisible();
+  await expect(hint).toContainText("Restore the original example");
   // One real reason makes it pass; the changed rows are still recognised as the examples
   await panel(page).getByLabel(NOTE).fill("If both replies arrive at the same time, I can only work on one at a time: Schedule customer walk-through or Prepare price comparison for supplier call? Which should come first?");
   r = await look(page);
   expect(r.passed).toBe(true);
+  await expect(hint).toBeHidden(); // complete: no hint
   // Restoring the first example: original values, locked, saved, and the note must now match it
+  const ownBefore = await panel(page).locator('.ga-row:not([data-example="true"])').evaluateAll((rows) => rows.map((x) => [...x.querySelectorAll("input,select,textarea")].map((i) => i.value)));
+  const noteBefore = await panel(page).getByLabel(NOTE).inputValue();
   await exRow(page, 0).locator(".ga-restore-example").click();
   await expect(exRow(page, 0)).toHaveAttribute("data-locked", "true");
   await expect(exRow(page, 0).getByLabel(/^Task/)).toHaveValue(ORIGINAL[0]);
@@ -106,10 +116,17 @@ test("Task 6: example rows changed before the lock are kept as saved, and can be
   await expect(exRow(page, 1).locator(".ga-restore-example")).toHaveCount(1); // the other row is untouched
   r = await look(page);
   expect(r.ex).toEqual([ORIGINAL[0], "Prepare price comparison for supplier call"]);
+  // Only the example row changed: learner rows and the note (and its saved draft) are untouched
+  expect(await panel(page).locator('.ga-row:not([data-example="true"])').evaluateAll((rows) => rows.map((x) => [...x.querySelectorAll("input,select,textarea")].map((i) => i.value)))).toEqual(ownBefore);
+  await expect(panel(page).getByLabel(NOTE)).toHaveValue(noteBefore);
+  expect(await page.evaluate(() => PVAGAActivities.getStore().getDraft("fp-t6:conflictnote", ""))).toBe(noteBefore);
+  expect(r.tag).toBe(2);
+  await expect(hint).toBeVisible(); // still incomplete, one example still changed
   await exRow(page, 1).locator(".ga-restore-example").click();
   r = await look(page);
   expect(r.ex).toEqual(ORIGINAL); expect(r.passed).toBe(false); // the note is about the changed tasks
   expect(r.lines.filter((l) => /Missing/.test(l))).toEqual([expect.stringMatching(/names both example tasks/)]);
+  await expect(hint).toBeHidden(); // both restored: the remaining feedback is the note itself
   await panel(page).getByLabel(NOTE).fill(GOOD_NOTE);
   r = await look(page);
   expect(r.passed).toBe(true);

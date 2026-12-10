@@ -176,6 +176,19 @@
     fields: [{ key: "conflictNote", label: "Note to the owner: which two tasks compete, why, and which should come first?", type: "textarea", rows: 3 }],
     collect: (inputs) => ({ rows: t6.getRows(), conflictNote: inputs.conflictNote.value, ...(t6NoteRule === undefined ? {} : { noteRule: t6NoteRule }) }),
   });
+  // An example row changed before the examples were locked stays as saved. While one is still changed
+  // and the task is not complete, the feedback says how to get back to the original scenario.
+  const t6RestoreHint = h("p", { class: "small ga-restore-hint", "aria-live": "polite", hidden: "" },
+    "Your example rows were changed earlier, so they no longer show the situation this note is about. Use “Restore the original example” on each changed example row above, then write your note about the two original tasks: their Due and Depends on details show why they compete.");
+  const t6Status = t6Check.querySelector(".ga-status");
+  t6Status.after(t6RestoreHint);
+  const t6UpdateHint = () => {
+    const changed = [...t6Rows.querySelectorAll('.ga-row[data-example="true"]')].some((r) => r.getAttribute("data-locked") !== "true");
+    t6RestoreHint.hidden = !(changed && t6Status.classList.contains("is-missing"));
+  };
+  new MutationObserver(t6UpdateHint).observe(t6Status, { attributes: true, attributeFilter: ["class"], childList: true, characterData: true, subtree: true });
+  new MutationObserver(t6UpdateHint).observe(t6Rows, { attributes: true, attributeFilter: ["data-locked"], subtree: true });
+  t6UpdateHint();
 
   /* ---- Task 7: AI assistance (fp-t7) ---- */
   A.WrittenWork({

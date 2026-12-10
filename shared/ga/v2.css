@@ -173,6 +173,7 @@ body.ga-v2 .step-panel h2:focus-visible { outline: 3px solid var(--ga-focus); ou
 .ga-structure .ga-status { font-weight: 700; margin: 6px 0; }
 .ga-structure .ga-status.is-complete { color: var(--ok); }
 .ga-structure .ga-status.is-missing { color: #8A3424; }
+.ga-structure .ga-restore-hint { margin: 4px 0 8px; }
 .ga-transparency { font-size: 0.86rem; color: var(--ink-soft); margin: 8px 0 0; }
 
 /* ---------- print sheet (M-14) ---------- */
