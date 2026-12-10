@@ -161,6 +161,8 @@ body.ga-v2 .step-panel h2:focus-visible { outline: 3px solid var(--ga-focus); ou
 .ga-row-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
 @media (min-width: 860px) { .ga-row-grid { grid-template-columns: repeat(var(--ga-cols, 3), 1fr); } }
 .ga-example-badge { display: inline-block; font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; background: #fff; border: 1px solid var(--ga-line-strong); border-radius: 4px; padding: 2px 8px; margin-bottom: 8px; color: var(--ga-kraft-ink); }
+.ga-row[data-locked="true"] input, .ga-row[data-locked="true"] textarea, .ga-row[data-locked="true"] select { background: #f3f0e9; cursor: default; }
+.ga-example-changed { border-left: 3px solid var(--ga-line-strong); padding: 4px 10px; margin: 0 0 8px; }
 .ga-structure {
   border: 1px solid var(--ga-line-strong); border-radius: var(--radius-md); background: #fff;
   padding: 14px 18px; margin: 16px 0;

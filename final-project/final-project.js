@@ -157,6 +157,7 @@
       { task: "Owner reviews and signs the $1,200 insurance renewal", owner: "Owner", priority: "High", due: "Thu (invoice due)", dependency: "Owner free only Thu 8–10 AM before site visits", status: "Not started", next: "Send the renewal papers to the owner" },
     ],
     startRows: 3,
+    lockExamples: true, // the two examples are the scenario the note must explain
   });
   // noteRule (see validators.js fp-t6): every answer this page saves is tagged with the current
   // conflict-note rule. An answer saved before the tag existed keeps the earlier check, so on load the

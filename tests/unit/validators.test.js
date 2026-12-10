@@ -336,6 +336,41 @@ test("Final Project Task 6: compatibility — untagged (earlier) answers keep th
   assert.ok(T6.legacy(FILLER).length > 0);
 });
 
+test("Final Project Task 6: legacy completion vs new submission, through the progress store and backup restore", () => {
+  const mem = () => ({ data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = String(v); } });
+  const WEAK = "The installation and the insurance renewal: I asked the owner to decide which goes first.";
+  const untagged = (note) => { const { noteRule, ...rest } = T6.base; return { ...rest, conflictNote: note }; };
+  const tagged = (note) => ({ ...T6.base, conflictNote: note, noteRule: helpers.FP_T6_NOTE_RULE });
+  // 1. A learner who completed Task 6 before this version (production saved it untagged)
+  const old = PVAGA.createProgress({ storage: mem(), rules: V });
+  assert.strictEqual(old.recordAttempt("fp-t6", { answer: untagged(WEAK) }).passed, true);
+  const backup = old.exportBackup();
+  // 2. Restored into a fresh browser: still a completion (the certificate re-check uses requirementStatus)
+  const restored = PVAGA.createProgress({ storage: mem(), rules: V });
+  assert.strictEqual(restored.restoreBackup(backup, { confirmed: true }).ok, true);
+  assert.strictEqual(restored.requirementStatus("fp-t6").passed, true);
+  assert.strictEqual(restored.getRecord("fp-t6").answer.noteRule, undefined);
+  // 3. Editing the restored answer saves it tagged: the current rule applies
+  assert.strictEqual(restored.recordAttempt("fp-t6", { answer: tagged(WEAK + " ") }).passed, false);
+  assert.strictEqual(restored.requirementStatus("fp-t6").passed, false);
+  assert.strictEqual(restored.recordAttempt("fp-t6", { answer: tagged("The installation and the insurance renewal both need the owner on Thursday 8-10 AM. Which should come first?") }).passed, true);
+  // 4. A new learner (tagged) with the same weak wording fails
+  const fresh = PVAGA.createProgress({ storage: mem(), rules: V });
+  assert.strictEqual(fresh.recordAttempt("fp-t6", { answer: tagged(WEAK) }).passed, false);
+  // 5. A backup whose tagged weak answer is marked passed (edited by hand) is still re-checked: not complete
+  const forged = JSON.parse(old.exportBackup());
+  forged.state.records["fp-t6"].answer.noteRule = helpers.FP_T6_NOTE_RULE;
+  const f = PVAGA.createProgress({ storage: mem(), rules: V });
+  assert.strictEqual(f.restoreBackup(JSON.stringify(forged), { confirmed: true }).ok, true);
+  assert.strictEqual(f.requirementStatus("fp-t6").passed, false);
+  // 6. An untagged answer that failed the earlier rule is not completed by restoring it either
+  const failedOld = PVAGA.createProgress({ storage: mem(), rules: V });
+  assert.strictEqual(failedOld.recordAttempt("fp-t6", { answer: untagged(T6.CHARMAGNE) }).passed, false);
+  const r2 = PVAGA.createProgress({ storage: mem(), rules: V });
+  r2.restoreBackup(failedOld.exportBackup(), { confirmed: true });
+  assert.strictEqual(r2.requirementStatus("fp-t6").passed, false);
+});
+
 test("Final Project Task 6: example rows, renamed or not, never count as the learner's own tasks", () => {
   const own = T6.base.rows.filter((r) => !r.example);
   for (const rows of [T6.base.rows, T6.RENAMED]) {
