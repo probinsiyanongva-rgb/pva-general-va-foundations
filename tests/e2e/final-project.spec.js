@@ -295,7 +295,7 @@ test("reload restores answers and step, never past the first locked step", async
   await expect(panel(page).locator('.ga-row:not([data-example="true"])').first().getByLabel(/^Tool/)).toHaveValue("Jobber");
   await page.locator("#prevBtn").click();
   await expect(panel(page).getByLabel("Name — record R5", { exact: true })).toHaveValue("Ana Garcia");
-  await expect(panel(page).getByLabel("Clarification (optional — what needs confirming?) — record R5", { exact: true })).toHaveValue(T3.R5.clarification);
+  await expect(panel(page).getByLabel("Clarification note — what needs confirming? — record R5", { exact: true })).toHaveValue(T3.R5.clarification);
 });
 
 test("keyboard only: Task 1 can be completed with the keyboard", async ({ page }) => {

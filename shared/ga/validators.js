@@ -258,10 +258,40 @@
     return null;
   }
   const sameDay = (a, b) => a && b && a.y === b.y && a.m === b.m && a.d === b.d;
-  const REQUEST_WORD = /\b(confirm(?:s|ed|ing)?|check(?:s|ed|ing)?|verif(?:y|ies|ied|ying)|ask(?:s|ed|ing)?|clarif(?:y|ies|ied|ying))\b/i;
+  // R5 clarification note. It passes when it (1) refers to the date, (2) asks for confirmation —
+  // a request word or a question — and (3) says WHY: the date is unclear, or both readings are named.
+  // A generic "please check the date" or a one-sided guess ("is it 3 April 2026?") does not pass.
+  // Plain "or"/"which"/"whether" are not uncertainty signals on their own: "check the date or the phone" is generic.
+  const REQUEST_WORD = /\b(confirm(?:s|ed|ing|ation)?|check(?:s|ed|ing)?|verif(?:y|ies|ied|ying|ication)|ask(?:s|ed|ing)?|clarif(?:y|ies|ied|ying|ication)|advise|let me know)\b/i;
+  const DAY_MONTH_ORDER = /\b(?:dd\/mm|mm\/dd|day\/month|month\/day|day[- ]first|month[- ]first|(?:day and month|month and day)(?: order)?)\b/i;
+  const DATE_REFERENCE = new RegExp(`\\bdates?\\b|03\\/04\\/26|${DAY_MONTH_ORDER.source}`, "i");
+  const AMBIGUITY_CUE = /\b(ambiguous|ambiguity|confus(?:e|ed|ing)|unclear|uncertain|unsure|not sure|(?:can(?:no|')t|cannot) tell|format|mean(?:s|t|ing)?|supposed|read(?:s|ing)?|interpret(?:ed|ation)?|two (?:different |possible )?(?:dates|ways|readings|meanings))\b/i;
+  const QUESTION_START = /\b(is|are|does|do|should|which|what|how|could|would|can|may)\b/i;
+  const MONTH_NAME = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may(?=\s*\d)|(?<=\d(?:st|nd|rd|th)?\s+(?:of\s+)?)may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/gi;
+  const NAMED_DATE = /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+\d{1,2}\b|\b\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i;
+  const ISO_DATE = /\b\d{4}-(\d{1,2})-\d{1,2}\b/g;
+  // The two readings of 03/04/26, as the earlier rule recognised them.
   const READ_3_APRIL = /\b(3(?:rd)?\s+(?:of\s+)?april|april\s+3(?:rd)?)\b|\b2026-04-03\b/i;
   const READ_4_MARCH = /\b(4(?:th)?\s+(?:of\s+)?march|march\s+4(?:th)?)\b|\b2026-03-04\b/i;
-  const t3Clarification = (v) => wordCount(v) >= 6 && REQUEST_WORD.test(str(v)) && READ_3_APRIL.test(str(v)) && READ_4_MARCH.test(str(v));
+  // Months the note names (by name or in an ISO date). Two different months = both readings offered.
+  const monthsNamed = (t) => {
+    const set = new Set();
+    for (const m of t.matchAll(MONTH_NAME)) set.add(monthOf(m[1]));
+    for (const m of t.matchAll(ISO_DATE)) set.add(+m[1]);
+    return set;
+  };
+  const t3Clarification = (v) => {
+    const t = str(v);
+    const bothReadings = monthsNamed(t).size >= 2;
+    const explainsWhy = AMBIGUITY_CUE.test(t) || DAY_MONTH_ORDER.test(t) || bothReadings;
+    const asks = REQUEST_WORD.test(t) || (/\?/.test(t) && QUESTION_START.test(t));
+    const guessesOneReading = (NAMED_DATE.test(t) || /\b\d{4}-\d{1,2}-\d{1,2}\b/.test(t)) && !bothReadings;
+    // Naming both readings is itself a reference to the date. This keeps every note accepted by the
+    // earlier rule (request word + both readings) valid, so stored passing answers and issued
+    // certificates are not re-locked when the certificate page re-checks them.
+    const namesBothReadingsOfR5 = READ_3_APRIL.test(t) && READ_4_MARCH.test(t);
+    return wordCount(t) >= 6 && (DATE_REFERENCE.test(t) || namesBothReadingsOfR5) && asks && explainsWhy && !guessesOneReading;
+  };
 
   /* ---------------- Final Project Task 8 options (feedback is also the copy check) ---------------- */
   const FP_T8 = {
@@ -582,7 +612,7 @@
         c("Status: written the same way on every record", statusOk),
         c("Emails kept exactly as they were; none invented", emailOk),
         c("Dates: one unambiguous format, the same date as the original", datesOk),
-        c("A date that can't be read safely is kept and marked for confirmation", ambiguousOk),
+        c("A date that can't be read safely is kept, flagged, and explained in a clarification note", ambiguousOk),
         c("Missing information and unreadable dates are flagged", flaggedOk),
         c("The duplicate: exactly one record flagged, both kept", duplicateOk),
         c("No other record is flagged", othersOk),
