@@ -163,7 +163,7 @@
     requirementId: "fp-t6",
     ruleName: "fp-t6",
     watch: [t6Rows],
-    fields: [{ key: "conflictNote", label: "Which tasks compete, and how would you resolve it with the owner?", type: "textarea", rows: 3 }],
+    fields: [{ key: "conflictNote", label: "Note to the owner: which two tasks compete, why, and which should come first?", type: "textarea", rows: 3 }],
     collect: (inputs) => ({ rows: t6.getRows(), conflictNote: inputs.conflictNote.value }),
   });
 
