@@ -245,90 +245,124 @@ test("Final Project Task 3: every untouched record fails at least one check unde
 
 // Final Project Task 6 conflict note. Three things, each its own checklist line:
 // it names both example tasks (as shown in the table, renamed or not), explains why they compete
-// (a shared time, person or resource; 10+ words), and asks the owner to decide.
+// (a shared time, person or resource, not enough time, a shared dependency; 6+ words of the learner's
+// own besides the task names), and asks the owner to decide. Answers saved by the current page carry
+// noteRule: 2; untagged answers were saved before this rule and keep the earlier check (compatibility).
 const T6 = (() => {
   const base = GOOD["fp-t6"];
-  const RENAMED = base.rows.map((r, i) => (i === 0 ? { ...r, task: "Schedule customer walk-through" } : i === 1 ? { ...r, task: "Prepare price comparison for supplier call" } : r));
-  const missing = (conflictNote, rows = base.rows) => ok("fp-t6", { ...base, rows, conflictNote }).missing;
+  const RENAMED = base.rows.map((r, i) => (i === 0 ? { ...r, task: "Schedule customer walk-through", due: "Today 2 PM" } : i === 1 ? { ...r, task: "Prepare price comparison for supplier call", due: "Tomorrow 9 AM" } : r));
+  const missing = (conflictNote, rows = base.rows, extra = { noteRule: 2 }) => ok("fp-t6", { ...base, rows, conflictNote, ...extra }).missing;
+  const legacy = (conflictNote, rows = base.rows) => { const { noteRule, ...rest } = base; return ok("fp-t6", { ...rest, rows, conflictNote }).missing; };
   const NAMES = /names both example tasks/, WHY = /explains why they compete/, ASK = /asks the owner to decide/;
+  const only = (n, re, rows) => { const m = missing(n, rows); assert.deepStrictEqual(m.length, 1, `${n} -> ${m}`); assert.match(m[0], re, n); };
   // Charmagne's note, exactly as she wrote it (reported 10 Dec 2026)
   const CHARMAGNE = "prioritize if both replies arrive at the same time: Schedule customer walk-through or Prepare price comparison for supplier call? The note asks the owner to decide.";
-  return { base, RENAMED, missing, NAMES, WHY, ASK, CHARMAGNE };
+  return { base, RENAMED, missing, legacy, NAMES, WHY, ASK, only, CHARMAGNE };
 })();
 
-test("Final Project Task 6 (1): Charmagne's exact note passes when those are the example rows in her table", () => {
-  assert.deepStrictEqual(T6.missing(T6.CHARMAGNE, T6.RENAMED), []);
-  // The same note with the examples left as first shown does not name them: the note is about other tasks.
-  assert.deepStrictEqual(T6.missing(T6.CHARMAGNE).filter((m) => T6.NAMES.test(m)).length, 1);
-  assert.ok(!T6.missing(T6.CHARMAGNE).some((m) => T6.WHY.test(m) || T6.ASK.test(m)));
+test("Final Project Task 6: Charmagne's exact note fails only 'explains why they compete', with her table or the original one", () => {
+  // Her only reason is a hypothetical ("if both replies arrive at the same time"); her tasks have
+  // different due times and no shared person, slot or dependency, so no practical reason is given.
+  T6.only(T6.CHARMAGNE, T6.WHY, T6.RENAMED);
+  // With the original example rows she also does not name them.
+  const m = T6.missing(T6.CHARMAGNE);
+  assert.ok(m.some((x) => T6.NAMES.test(x)) && m.some((x) => T6.WHY.test(x)) && !m.some((x) => T6.ASK.test(x)), m);
+  // Saved before the new rule, it failed the earlier check too: compatibility does not pass it.
+  assert.ok(T6.legacy(T6.CHARMAGNE, T6.RENAMED).length > 0);
+  // Adding one real reason outside the "if" clause is enough.
+  assert.deepStrictEqual(T6.missing("If both replies arrive at the same time, I can only work on one at a time: Schedule customer walk-through or Prepare price comparison for supplier call? Which should come first?", T6.RENAMED), []);
 });
 
-test("Final Project Task 6 (2, 3): clear notes pass, with or without the words conflict/compete", () => {
+test("Final Project Task 6: genuine notes pass, in plain or simple English, without 'conflict', 'compete' or 'overlap'", () => {
   for (const n of [
     "The kitchen installation start and the insurance renewal both need the owner on Thursday between 8 and 10 AM. Which one should come first?",
-    "The owner can't attend the installation and sign the insurance papers in the same morning slot, since Thursday 8-10 is his only free time. Could you tell me which you'd like to handle first?",
-    "Both the installation start and the insurance renewal need the owner on Thursday morning; please choose which one should move.",
-    "The renewal is due Thursday and the installation starts Thursday 8 AM; the owner is only free then, so I'll ask the owner to decide which goes first.",
+    "The owner is only free Thursday 8 to 10 AM, and he needs to be at the installation start and also sign the insurance renewal then. Which should I book first?",
+    "Installation and renewal same time Thursday. Owner only free 8-10. Which one first please?",
+    "Sir, installation and insurance renewal both need you Thursday 8 to 10 only. I cannot do both. What first?",
+    "The installation start and the insurance renewal both need the owner during the same morning window. Please let me know which task should come first.",
+    "The installation and the insurance renewal both need your time on Thursday morning. Should I complete the installation booking first?",
+    "Both the installation and the insurance renewal need you on Thursday 8-10 AM. Which task would you like me to prioritize?",
     GOOD["fp-t6"].conflictNote,
   ]) assert.deepStrictEqual(T6.missing(n), [], n);
+});
+
+test("Final Project Task 6: renamed example tasks referenced naturally pass; generic work words do not name a task", () => {
   for (const n of [
-    "I can only work on one at a time: setting up the walk-through or the supplier price comparison. Please let me know which you want me to do first.",
-    "Scheduling the walk-through and the price comparison both need my full attention this afternoon, so which should I finish first?",
+    "The walk-through and the supplier price comparison both need my full focus this afternoon, so which would you like done first?",
+    "I only have one hour left today to finish Schedule customer walk-through before 2 PM and gather numbers for Prepare price comparison for supplier call before tomorrow's 9 AM meeting. Which one should I tackle first?",
+    "Both the customer walk-through scheduling and the supplier price comparison require waiting on external emails this afternoon, and I won't have enough time to finish both before 5 PM. Could you let me know your top priority?",
+    "Boss, I cannot finish Schedule customer walk-through and Prepare price comparison for supplier call today because I only have 1 hour left. Please tell me which one to do first.",
   ]) assert.deepStrictEqual(T6.missing(n, T6.RENAMED), [], n);
-});
-
-test("Final Project Task 6 (4, 5, 6, 7): one task, no reason, no request to the owner, or too short each fail their own line", () => {
-  const only = (n, re, rows) => { const m = T6.missing(n, rows); assert.deepStrictEqual(m.length, 1, `${n} -> ${m}`); assert.match(m[0], re); };
-  only("The kitchen installation needs the owner on Thursday morning at the same time as another job. Which should come first?", T6.NAMES);
-  only("There is a problem with the kitchen installation and the insurance renewal tasks this week. Owner, which one first?", T6.WHY);
-  only("The kitchen installation and the insurance renewal conflict with each other. Please decide which goes first.", T6.WHY);
-  only("The installation and the insurance renewal clash on Thursday morning, so I will move the renewal to Friday.", T6.ASK);
-  only("Both the installation and the renewal need the owner Thursday morning; I decided to do the renewal first myself.", T6.ASK);
-  only("Installation vs renewal: same time. Which first?", T6.WHY);
-  // Naming both tasks and the owner is not enough on its own
-  const m = T6.missing("Kitchen installation and insurance renewal are listed here for the owner to look at sometime.");
-  assert.ok(m.some((x) => T6.WHY.test(x)) && m.some((x) => T6.ASK.test(x)), m);
-});
-
-test("Final Project Task 6 (8): renamed example rows are matched by their current names or their original names", () => {
+  // "call" in "another client call" is not the supplier call task
+  T6.only("Schedule customer walk-through is due at 2 PM today, and I have another urgent client call at the same time. Which should I prioritize?", T6.NAMES, T6.RENAMED);
+  // An original name still counts after renaming; a cleared example row still matches its original name
   assert.deepStrictEqual(T6.missing("The kitchen installation and the insurance renewal both need the owner Thursday 8-10 AM. Which should come first?", T6.RENAMED), []);
-  assert.ok(T6.missing("The walk-through and another job both need my full focus this afternoon. Which should I do first?", T6.RENAMED).some((m) => T6.NAMES.test(m)));
-  // An example row cleared by the learner still matches its original name
   const cleared = T6.base.rows.map((r, i) => (i === 1 ? { ...r, task: "" } : r));
   assert.deepStrictEqual(T6.missing("The kitchen installation and the insurance renewal both need the owner Thursday 8-10 AM. Which should come first?", cleared), []);
 });
 
-test("Final Project Task 6 (9): example rows, renamed or not, never count as the learner's own tasks", () => {
+test("Final Project Task 6: one task, no reason, an irrelevant reason, too few own words, no request, or a VA decision each fail their own line", () => {
+  T6.only("The kitchen installation needs the owner on Thursday 8-10 AM and that is the same time as the site visits. Which first?", T6.NAMES);
+  T6.only("Kitchen installation and insurance renewal are on the list this week. Which one should I do first?", T6.WHY);
+  T6.only("Hi, should I do Schedule customer walk-through or Prepare price comparison for supplier call first?", T6.WHY, T6.RENAMED);
+  T6.only("The kitchen installation and the insurance renewal conflict with each other. Please decide which goes first.", T6.WHY);
+  T6.only("The installation and the insurance renewal are both on my list and both look important to me. Which first?", T6.WHY);
+  T6.only("Schedule customer walk-through and Prepare price comparison for supplier call are both written in blue font on my spreadsheet today. Which one should I prioritize?", T6.WHY, T6.RENAMED);
+  T6.only("Installation vs renewal: same time. Which first?", T6.WHY);
+  T6.only("The installation and the insurance renewal clash on Thursday morning, so I will move the renewal to Friday.", T6.ASK);
+  T6.only("The installation and the insurance renewal both need the owner Thursday morning, so I moved the renewal to Friday.", T6.ASK);
+  T6.only("Schedule customer walk-through and Prepare price comparison for supplier call overlap this afternoon, so I went ahead and decided to finish the walk-through first.", T6.ASK, T6.RENAMED);
+  // The task titles do not count toward the explanation length
+  const stuffed = T6.missing("Owner attends the start of the approved kitchen installation, Owner reviews and signs the $1,200 insurance renewal, same time?");
+  assert.ok(stuffed.some((m) => T6.WHY.test(m)), stuffed);
+  // Copying the checklist wording is not a note
+  const meta = T6.missing("The note names the installation and the insurance renewal. The note explains the conflict. The note asks the owner to decide.");
+  assert.ok(meta.some((m) => T6.WHY.test(m)) && meta.some((m) => T6.ASK.test(m)), meta);
+});
+
+test("Final Project Task 6: compatibility — untagged (earlier) answers keep the earlier check; new or edited answers use the current one", () => {
+  const weak = "The installation and the insurance renewal: I asked the owner to decide which goes first.";
+  assert.deepStrictEqual(T6.legacy(weak), [], "existing completed work stays complete");
+  T6.only(weak, T6.WHY); // a new learner (tagged answer) with the same weak wording
+  // Every note the earlier rule accepted still passes when saved untagged.
+  const a1 = ["installation", "kitchen installation", "install", "installation start", "installing"];
+  const a2 = ["insurance renewal", "renewal", "insurance", "insurance papers"];
+  const tails = ["need the owner on Thursday morning, so I asked the owner to decide which one goes first.",
+    "both happen Thursday 8-10 AM. Please ask the owner to choose.", "are at the same time; I will check with the owner.",
+    "are listed. I asked the owner for a decision.", "need the owner but I already decided to move the renewal, as the owner chose."];
+  for (const x of a1) for (const y of a2) for (const t of tails) assert.deepStrictEqual(T6.legacy(`The ${x} and the ${y} ${t}`), [], `${x} / ${y} / ${t}`);
+  // Untagged answers that the current rule accepts also pass; filler never does.
+  assert.deepStrictEqual(T6.legacy("Both the installation and the insurance renewal need you on Thursday 8-10 AM. Which task would you like me to prioritize?"), []);
+  assert.ok(T6.legacy(FILLER).length > 0);
+});
+
+test("Final Project Task 6: example rows, renamed or not, never count as the learner's own tasks", () => {
   const own = T6.base.rows.filter((r) => !r.example);
   for (const rows of [T6.base.rows, T6.RENAMED]) {
     const exOnly = rows.filter((r) => r.example);
-    assert.ok(ok("fp-t6", { rows: exOnly, conflictNote: T6.base.conflictNote }).missing.some((m) => /At least 3 tasks of your own/.test(m)));
+    assert.ok(ok("fp-t6", { rows: exOnly, conflictNote: T6.base.conflictNote, noteRule: 2 }).missing.some((m) => /At least 3 tasks of your own/.test(m)));
+    // Duplicated example rows (stored data only: the page has no duplicate control) still never count
+    assert.ok(ok("fp-t6", { rows: [...exOnly, ...exOnly, ...exOnly], conflictNote: T6.base.conflictNote, noteRule: 2 }).missing.some((m) => /At least 3 tasks of your own/.test(m)));
   }
   // Learner rows that copy the example names count as their own (no example flag)
   const copied = [...T6.base.rows.filter((r) => r.example), ...own.slice(0, 2), { ...own[0], task: "Schedule customer walk-through" }];
-  assert.ok(!ok("fp-t6", { rows: copied, conflictNote: T6.base.conflictNote }).missing.some((m) => /At least 3 tasks/.test(m)));
+  assert.ok(!ok("fp-t6", { rows: copied, conflictNote: T6.base.conflictNote, noteRule: 2 }).missing.some((m) => /At least 3 tasks/.test(m)));
   const rows = (owner) => ok("fp-t6", { ...T6.base, rows: T6.base.rows.map((r, i) => (i === 3 ? { ...r, owner } : r)) }).missing;
   for (const o of ["Owner", "the owner", "VA", "Dan (owner)"]) assert.deepStrictEqual(rows(o), [], o);
   for (const o of ["xy", "tbd", "n/a", ""]) assert.ok(rows(o).some((m) => /owner \(a name or role\)/.test(m)), o);
 });
 
-test("Final Project Task 6 (10): every note the earlier rule accepted still passes, except a VA deciding alone", () => {
-  // The earlier rule: 10+ words, "install…" and "insurance"/"renewal", "owner" and a decision verb.
-  const a1 = ["installation", "kitchen installation", "install", "installation start", "installing"];
-  const a2 = ["insurance renewal", "renewal", "insurance", "insurance papers"];
-  const tails = ["need the owner on Thursday morning, so I asked the owner to decide which one goes first.",
-    "both happen Thursday 8-10 AM. Please ask the owner to choose.", "are at the same time; I will check with the owner.",
-    "overlap, owner please confirm which is first.", "need attention this week. I asked the owner for a decision.",
-    "are listed. Owner, can you decide which comes first?", "both need the owner's time. I will confirm the order with the owner today."];
-  for (const x of a1) for (const y of a2) for (const t of tails) {
-    const n = `The ${x} and the ${y} ${t}`;
-    assert.deepStrictEqual(T6.missing(n), [], n);
-  }
-});
-
-test("Final Project Task 6: the validator's original example names match the page", () => {
+test("Final Project Task 6: the validator's original example names match the page, and the page tags new answers", () => {
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../final-project/final-project.js"), "utf8");
   for (const t of helpers.FP_T6_EXAMPLE_TASKS) assert.ok(src.includes(`task: "${t}"`), t);
+  assert.ok(/collect: \(inputs\) => \(\{ rows: t6\.getRows\(\), conflictNote: [^\n]*noteRule: t6NoteRule/.test(src) && src.includes("t6NoteRule = V.__meta.helpers.FP_T6_NOTE_RULE"),
+    "final-project.js must tag saved Task 6 answers with the current noteRule once the learner edits");
+});
+
+test("time and date detection: word boundaries work (templates escaped as \\\\b)", () => {
+  for (const s of ["2 PM", "9:00 AM", "2:00pm", "today", "tomorrow", "March 4", "4 March"]) assert.ok(helpers.hasWhen(s), s);
+  for (const s of ["room2pm", "item2pm", "12345", "ID 20260304", "abc9:00amx", "SKU-1230"]) assert.ok(!helpers.hasWhen(s), s);
+  assert.ok(helpers.hasTime("Call at 2 PM") && helpers.hasDate("Meet March 4") && !helpers.hasTime("Meet March 4"));
 });
 
 test("Final Project keyword checks: whole words only; stuffing and filler fail; natural answers pass (red-team F3)", () => {

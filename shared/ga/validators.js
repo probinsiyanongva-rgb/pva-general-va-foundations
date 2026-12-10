@@ -170,39 +170,53 @@
   /* ---------------- Final Project Task 6 conflict note ---------------- */
   // The two example tasks as first shown (keep in step with the T6 examples in final-project/final-project.js).
   // Learners may rename the example rows; the note is matched against the CURRENT names and the
-  // original ones, so renaming never strands a learner and old answers keep passing.
+  // original ones, so renaming never strands a learner.
   const FP_T6_EXAMPLE_TASKS = [
     "Owner attends the start of the approved kitchen installation",
     "Owner reviews and signs the $1,200 insurance renewal",
   ];
-  // Words that say little about WHICH task is meant (they appear in many task names).
+  // Answers saved by this version of the page carry noteRule: 2 (see final-project.js). Older saved
+  // answers have no tag and keep the earlier rule until the learner edits them (backward compatibility).
+  const FP_T6_NOTE_RULE = 2;
+  // Words that say little about WHICH task is meant: they fit almost any task name.
   const T6_GENERIC = new Set(("owner owners attend attends attending start starts started approved approve " +
     "review reviews reviewing sign signs schedule scheduling prepare preparing make send update follow check " +
-    "task tasks with from into this that their both customer customers").split(" "));
+    "task tasks with from into this that their both customer customers call calls meeting meetings email emails " +
+    "client clients work job jobs today tomorrow time list item items note notes prep").split(" ").map((w) => (w.length >= 6 ? w.slice(0, 5) : w)));
   // Loose stem: lower case, no hyphens/apostrophes, first 5 letters of longer words
   // ("walk-through" = "walkthrough", "installation" = "install", "comparison" = "compare").
   const t6Stem = (w) => { const x = w.toLowerCase().replace(/['’-]/g, ""); return x.length >= 6 ? x.slice(0, 5) : x; };
   const t6Terms = (task) => [...new Set(wordsOf(task).map(t6Stem).filter((w) => w.length >= 4 && !T6_GENERIC.has(w)))];
-  // Why the tasks compete: a shared time, person or resource, or not being able to do both.
+  // Text the reason check ignores: a sentence describing the note from outside (copied checklist
+  // wording such as "The note asks the owner to decide") and a hypothetical "if …" clause, which
+  // states when a clash might happen, not why the tasks compete.
+  const T6_META = /\bthe note (?:asks|names|explains|says|shows|is)\b[^.?!]*[.?!]?/gi;
+  const T6_IF_CLAUSE = /\b(?:if|in case|whether)\b[^.?!:;,—–]*/gi;
+  // Why the tasks compete: the same limited time, the same person or resource, not enough time
+  // before a deadline, a shared dependency, or both needing immediate attention.
   const T6_REASON = [
     /\b(?:same|one) (?:time|slot|window|morning|afternoon|evening|day|hour|block|person|resource)\b/i,
     /\bat (?:the same time|once)\b|\bsimultaneous(?:ly)?\b|\btogether\b|\boverlap\w*|\bdouble[- ]?book\w*/i,
-    /\bonly (?:one|free|available|has|have|\d)\b|\bnot enough (?:time|hours)\b|\blimited (?:time|availability)\b|\bno time\b/i,
-    /\b(?:can(?:'|’)?t|cannot|can not|won(?:'|’)?t be able to|unable to) (?:do|handle|work on|attend|be at|cover|finish|fit|manage) (?:them )?both\b|\bone at a time\b|\bfull (?:focus|attention)\b/i,
-    /\bboth\b[^.?!]{0,50}?\b(?:need|needs|require|requires|due|want|wants|arrive|arrives|come|comes|happen|happens|fall|land|are scheduled|are booked|are planned|take|depend)\b/i,
+    /\bonly (?:one|free|available|has|have|got|\d)\b|\blimited (?:time|availability)\b|\bno time\b/i,
+    /(?:\bnot|n(?:'|’)t|\bno|\bnever)\b[^.?!]{0,20}?\benough (?:time|hours|capacity)\b|\b(?:short|tight) on time\b/i,
+    /\b(?:can(?:'|’)?t|cannot|can not|won(?:'|’)?t be able to|unable to) (?:do|handle|work on|attend|be at|cover|finish|complete|fit|manage) (?:them )?both\b|\bone at a time\b|\bfull (?:focus|attention)\b|\bimmediate(?:ly)? attention\b/i,
+    /\bboth\b[^.?!]{0,50}?\b(?:need|needs|require|requires|due|want|wants|arrive|arrives|come|comes|happen|happens|fall|land|are scheduled|are booked|are planned|take|depend|depends|urgent)\b/i,
+    /\b(?:depend(?:s|ing)? on|wait(?:s|ing)? (?:on|for) (?!your\b|you\b|the owner(?:'s|’s)? (?:decision|reply|answer|instruction|direction)))\b/i,
+    /\bwon(?:'|’)?t be (?:ready|done|finished)\b|\bmiss(?:es|ed|ing)? (?:the |its |their )?deadline\b|\bwould be late\b|\b(?:will|would) (?:be )?delay\w*/i,
   ];
   const T6_CONFLICT_WORD = /\b(?:conflict\w*|compet\w*|clash\w*|collid\w*)\b/i;
-  // Asking the owner for a decision: a choice question, a polite request for a decision, or
-  // "ask/check with the owner (to decide)". A statement that the VA decided alone does not count.
+  // Asking the owner for a decision: a choice question, a polite request for a decision (no
+  // question mark needed), or asking/checking with the owner. Announcing a decision does not count.
   const T6_CHOICE_Q = /\b(?:which|or|first|prioriti[sz]e|priority|should i|do you want|would you like|prefer)\b/i;
   const T6_REQUEST = /\b(?:please|kindly|can you|could you|would you|let me know|need your|waiting for your|wait for your|i(?:'|’)?ll wait|awaiting your)\b[^.?!]{0,60}?\b(?:decide|decision|choose|pick|prioriti[sz]e|priority|which|instruction|instructions|direction|call|preference|confirm|tell me)\b/i;
   const T6_OWNER_DECIDES = /\b(?:ask(?:s|ed|ing)?|check(?:s|ed|ing)? with) (?:the |our )?(?:business )?owner\b|\bowner (?:to |can |should |must |will |needs to |has to )?(?:decide|choose|pick|prioriti[sz]e|confirm)\b|\bowner(?:'s|’s) (?:decision|call|choice|priority|direction|instruction|instructions)\b/i;
-  const T6_VA_DECIDED = /\bI(?:(?:'|’)ve| have)? (?:already )?(?:decided|chose|picked)\b|\bI(?:(?:'|’)ll| will) (?:just )?(?:decide|move|do|handle|prioriti[sz]e|go with)\b/i;
+  // Explanation length: words of the learner's own, not counting the task names.
+  const T6_MIN_OWN_WORDS = 6;
   function t6Note(note, exampleTasks) {
     const t = str(note);
     const noteStems = new Set(wordsOf(t).map(t6Stem));
-    // Each example is named if the note uses one of its distinctive words, from its current
-    // name in the table or its original name.
+    // Each example is named if the note uses one of its distinctive words (not a generic work word),
+    // from its current name in the table or its original name.
     const names = [0, 1].map((i) => [exampleTasks[i], FP_T6_EXAMPLE_TASKS[i]].filter((x) => str(x).trim()));
     const other = (i) => new Set(names[1 - i].flatMap(t6Terms));
     const named = (i) => names[i].some((task) => {
@@ -210,18 +224,18 @@
       return (distinct.length ? distinct : terms).some((w) => noteStems.has(w));
     });
     const namesBoth = named(0) && named(1);
-    const reason = T6_REASON.some((re) => re.test(t)) || (T6_CONFLICT_WORD.test(t) && hasWhen(t));
-    const explains = wordCount(t) >= 10 && reason;
-    const asksOwner = (/\?/.test(t) && T6_CHOICE_Q.test(t)) || T6_REQUEST.test(t) || T6_OWNER_DECIDES.test(t);
-    // Notes accepted by the earlier rule stay accepted, so stored answers and issued certificates
-    // are not re-locked by the certificate page's live re-check. The one exception: a note where the
-    // VA says they decided alone ("I decided to do the renewal first") never counts as asking the owner.
-    const legacy = wordCount(t) >= 10 && /\binstall(?:ation|ations|ing|ed|s)?\b/i.test(t) && /\b(insurance|renewal)\b/i.test(t)
-      && /\bowner(?:'s|’s)?\b/i.test(t) && /\b(ask(?:s|ed|ing)?|confirm(?:s|ed|ing)?|decid(?:e|es|ed|ing)|decision|choos(?:e|es|ing)|chose|prioriti[sz](?:e|es|ed|ing)|check(?:s|ed|ing)? with)\b/i.test(t)
-      && !T6_VA_DECIDED.test(t);
-    if (legacy) return { namesBoth: true, explains: true, asksOwner: true, legacy };
-    return { namesBoth, explains, asksOwner, legacy };
+    const content = t.replace(T6_META, " ");
+    const said = content.replace(T6_IF_CLAUSE, " ");
+    const titleStems = new Set(names.flat().flatMap((task) => wordsOf(task).map(t6Stem)));
+    const ownWords = wordsOf(content).filter((w) => !titleStems.has(t6Stem(w))).length;
+    const reason = T6_REASON.some((re) => re.test(said)) || (T6_CONFLICT_WORD.test(said) && hasWhen(said));
+    const explains = ownWords >= T6_MIN_OWN_WORDS && reason;
+    const asksOwner = (/\?/.test(content) && T6_CHOICE_Q.test(content)) || T6_REQUEST.test(content) || T6_OWNER_DECIDES.test(content);
+    return { namesBoth, explains, asksOwner, ownWords };
   }
+  // The earlier rule's note check, kept only for answers saved before noteRule existed.
+  const t6LegacyNote = (t) => wordCount(t) >= 10 && /\binstall(?:ation|ations|ing|ed|s)?\b/i.test(t) && /\b(insurance|renewal)\b/i.test(t)
+    && /\bowner(?:'s|’s)?\b/i.test(t) && /\b(ask(?:s|ed|ing)?|confirm(?:s|ed|ing)?|decid(?:e|es|ed|ing)|decision|choos(?:e|es|ing)|chose|prioriti[sz](?:e|es|ed|ing)|check(?:s|ed|ing)? with)\b/i.test(t);
 
   const SOP_FIELDS = ["Purpose", "Trigger", "Inputs", "Tools/access", "Steps", "Exceptions", "Escalation", "Definition of done"];
   const CATEGORIES = ["reply", "client_review", "action", "waiting", "reference", "archive"];
@@ -698,12 +712,15 @@
       const valid = rows.filter((r) => fpOwner(r.owner) && PRIORITIES.includes(norm(r.priority)) && STATUSES.includes(norm(r.status)) && wordCount(r.next) >= 2);
       const note = str(obj(a).conflictNote);
       const n = t6Note(note, rowsOf(a).filter((r) => r.example === true).map((r) => str(r.task)));
+      // Backward compatibility: an answer saved before this rule (no noteRule tag) also passes if it
+      // met the earlier note check. Any edit re-saves the answer with the tag, so the current rule applies.
+      if (obj(a).noteRule !== FP_T6_NOTE_RULE && t6LegacyNote(note)) Object.assign(n, { namesBoth: true, explains: true, asksOwner: true });
       return result([
         c("At least 3 tasks of your own (besides the examples)", rows.length >= 3),
         c("Each has an owner (a name or role), priority, status and next action", rows.length >= 3 && valid.length === rows.length),
         c("At least one dependency noted", rows.some((r) => wordCount(r.dependency) >= 2)),
         c("The note names both example tasks, as they appear in your table", n.namesBoth),
-        c("The note explains why they compete, such as needing the same time, person or resource (10+ words)", n.explains),
+        c("The note explains why they compete, such as needing the same time, person or resource (6+ words of your own besides the task names)", n.explains),
         c("The note asks the owner to decide which comes first", n.asksOwner),
       ]);
     },
@@ -737,6 +754,6 @@
 
   return {
     ...rules,
-    __meta: { COPY, ruleNames, statusLabel, L05, FP_T2, FP_T3_RECORDS, FP_T3_EXAMPLES, FP_T3_FIELDS, FP_T8, helpers: { wordCount, wordsOf, stepCount, nearCopy, hasTime, hasDate, hasWhen, hasURL, questionCount, listItems, meaningfulOwner, hasTimeZone, parseCleanDate, phoneKey, t3Clarification, t6Note, FP_T6_EXAMPLE_TASKS, isMash, VERSION_WORD, CHECK_VERB, DATA_KIND } },
+    __meta: { COPY, ruleNames, statusLabel, L05, FP_T2, FP_T3_RECORDS, FP_T3_EXAMPLES, FP_T3_FIELDS, FP_T8, helpers: { wordCount, wordsOf, stepCount, nearCopy, hasTime, hasDate, hasWhen, hasURL, questionCount, listItems, meaningfulOwner, hasTimeZone, parseCleanDate, phoneKey, t3Clarification, t6Note, t6LegacyNote, FP_T6_EXAMPLE_TASKS, FP_T6_NOTE_RULE, isMash, VERSION_WORD, CHECK_VERB, DATA_KIND } },
   };
 });

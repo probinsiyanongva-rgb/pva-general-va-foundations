@@ -158,13 +158,22 @@
     ],
     startRows: 3,
   });
+  // noteRule (see validators.js fp-t6): every answer this page saves is tagged with the current
+  // conflict-note rule. An answer saved before the tag existed keeps the earlier check, so on load the
+  // checklist uses the stored answer's tag; the first edit (which is also what saves) switches to the
+  // current rule, so editing an old answer is checked under the current rule.
+  const t6Check = document.getElementById("t6Check");
+  const t6Stored = A.getStore().getRecord("fp-t6");
+  let t6NoteRule = t6Stored && t6Stored.answer && typeof t6Stored.answer === "object" ? t6Stored.answer.noteRule : V.__meta.helpers.FP_T6_NOTE_RULE;
+  const t6Edited = () => { t6NoteRule = V.__meta.helpers.FP_T6_NOTE_RULE; };
+  for (const el of [t6Check, t6Rows]) for (const ev of ["input", "change", "click"]) el.addEventListener(ev, t6Edited);
   A.WrittenWork({
-    container: document.getElementById("t6Check"),
+    container: t6Check,
     requirementId: "fp-t6",
     ruleName: "fp-t6",
     watch: [t6Rows],
     fields: [{ key: "conflictNote", label: "Note to the owner: which two tasks compete, why, and which should come first?", type: "textarea", rows: 3 }],
-    collect: (inputs) => ({ rows: t6.getRows(), conflictNote: inputs.conflictNote.value }),
+    collect: (inputs) => ({ rows: t6.getRows(), conflictNote: inputs.conflictNote.value, ...(t6NoteRule === undefined ? {} : { noteRule: t6NoteRule }) }),
   });
 
   /* ---- Task 7: AI assistance (fp-t7) ---- */
