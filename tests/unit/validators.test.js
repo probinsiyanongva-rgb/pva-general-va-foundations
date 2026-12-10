@@ -201,15 +201,16 @@ test("Final Project Task 3: every untouched record fails at least one check unde
   }
 });
 
-test("Final Project Task 6: the conflict note names both tasks and asks the owner; Owner is a valid assignee", () => {
+test("Final Project Task 6: accepts genuine conflicts and natural owner-priority requests", () => {
   const base = GOOD["fp-t6"];
   const note = (conflictNote) => ok("fp-t6", { ...base, conflictNote }).missing;
   assert.deepStrictEqual(note("Both the installation start and the insurance renewal need the owner on Thursday morning; please choose which one should move."), []);
-  assert.ok(note("Two tasks compete for Thursday morning so something has to move to another day.").some((m) => /names both/.test(m)));
-  assert.ok(note("The installation and the insurance renewal clash on Thursday morning, I will move the renewal.").some((m) => /asks the owner/.test(m)));
+  assert.deepStrictEqual(note("Schedule customer walk-through and Prepare price comparison for supplier call compete because both need my full focus, but I can only work on one at a time. If both replies come in together, rushing both could mean careless mistakes, missed details, or late work — and that could hurt our customer experience or our supplier meeting. I will wait for your instruction. Which task should I prioritize?"), []);
+  assert.ok(note("Two tasks compete for Thursday morning so something has to move to another day.").some((m) => /asks the owner/.test(m)));
+  assert.ok(note("I will ask the owner which task to prioritize.").some((m) => /genuine conflict/.test(m)));
   const rows = (owner) => ok("fp-t6", { ...base, rows: base.rows.map((r, i) => (i === 3 ? { ...r, owner } : r)) }).missing;
   for (const o of ["Owner", "the owner", "VA", "Dan (owner)"]) assert.deepStrictEqual(rows(o), [], o);
-  for (const o of ["xy", "tbd", "n/a", ""]) assert.ok(rows(o).some((m) => /owner \(a name or role\)/.test(m)), o);
+  for (const o of ["xy", "tbd", "n/a", ""]) assert.ok(rows(o).some((m) => /owner \\(a name or role\\)/.test(m)), o);
 });
 
 test("Final Project keyword checks: whole words only; stuffing and filler fail; natural answers pass (red-team F3)", () => {
