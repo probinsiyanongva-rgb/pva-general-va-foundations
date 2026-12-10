@@ -84,6 +84,7 @@ const GOOD = {
   "fp-t5": { fields: { Purpose: "Make sure every new booking is scheduled and confirmed", Trigger: "A new customer books a job", Inputs: "Booking form details", "Tools/access": "Scheduling app and SMS tool", Steps: "1. Add job to schedule\n2. Assign technician\n3. Send confirmation text", Exceptions: "Same-day emergency jobs", Escalation: "Any job outside service area goes to the owner", "Definition of done": "Job scheduled, technician assigned and customer confirmation sent" } },
   "fp-t6": { rows: [
     { task: "Owner attends the start of the approved kitchen installation", example: true },
+    { task: "Owner reviews and signs the $1,200 insurance renewal", example: true },
     { task: "Order replacement parts", owner: "VA", priority: "High", status: "Not started", next: "Get supplier quote", dependency: "Owner approves the budget" },
     { task: "Reschedule Thursday jobs", owner: "VA", priority: "High", status: "In progress", next: "Call customers" },
     { task: "Update price list", owner: "Owner", priority: "Low", status: "Waiting", next: "Send draft" },
