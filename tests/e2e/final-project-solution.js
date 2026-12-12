@@ -87,7 +87,7 @@ const FP_STEPS = {
       { Task: "Reschedule Friday jobs", Owner: "VA", Priority: "Medium", Due: "Thursday", "Depends on": "None", Status: "In progress", "Next action": "Call the customers" },
       { Task: "Update the price list", Owner: "Owner", Priority: "Low", Due: "Next week", "Depends on": "None", Status: "Waiting", "Next action": "Send the draft for review" },
     ], { addLabel: "+ Add another task" });
-    await panel(page).getByLabel("Which tasks compete, and how would you resolve it with the owner?").fill("The kitchen installation start and the insurance renewal both need the owner on Thursday 8–10 AM, so I would ask the owner to decide which one moves.");
+    await panel(page).getByLabel("Note to the owner: which two tasks compete, why, and which should come first?").fill("The kitchen installation start and the insurance renewal both need the owner on Thursday 8–10 AM, so I would ask the owner to decide which one moves.");
     await complete(page);
   },
   8: async (page) => {

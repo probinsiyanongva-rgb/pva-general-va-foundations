@@ -16,6 +16,7 @@ PVA_BASE_URL=https://<preview>.pages.dev ./run_all.sh   # against a Cloudflare p
 | `unit/cs-isolation.test.js` | RT-36 (files): Customer Support files and the shared files it loads are byte-identical to the baseline |
 | `e2e/customer-support-baseline.spec.js` | RT-36 (behaviour): every Customer Support page renders as on the baseline |
 | `e2e/site-integrity.spec.js` | Internal links, Cloudflare headers, 404 page |
+| `e2e/final-project-t6.spec.js` | Final Project Task 6 learner paths: read-only example rows and editable learner rows; example rows changed before the lock kept as saved and restorable; backup restore; an answer saved before the `noteRule` tag stays complete until edited (also via a legacy backup); a new learner with the earlier weak wording fails |
 | `unit/progress-core.test.js` | WP1: storage normalisation, failure modes, V1 read, mastery and rule semantics, Final Project completion, eligibility, `completedAt`, certificate record, backup/restore |
 | `e2e/progress-core-browser.spec.js` | WP1 in Chrome: script loading, real localStorage, V1 key untouched, blocked storage |
 | `unit/validators.test.js` | WP2: every structure rule — genuine answers pass; empty, filler, copied models and unchanged examples fail; schedule, dataset and research violations; labels never claim correctness |

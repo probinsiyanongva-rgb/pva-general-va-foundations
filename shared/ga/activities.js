@@ -522,7 +522,10 @@
   // allowAdd: false for a fixed number of rows (e.g. a four-step workflow)
   // starters: rows pre-filled as a starting point (e.g. an area name) that the learner completes;
   //           they are NOT examples and count once the learner fills the rest.
-  function RowTable({ container, idPrefix, columns, examples = [], starters = [], startRows = 1, addLabel = "+ Add another row", rowNoun = "Row", allowAdd = true }) {
+  // lockExamples: example rows are read-only (opt-in; Final Project Task 6, whose examples ARE the scenario).
+  //           A saved example row the learner had already changed is kept as saved, stays editable and
+  //           offers "Restore the original example"; nothing is reset without the learner's click.
+  function RowTable({ container, idPrefix, columns, examples = [], starters = [], startRows = 1, addLabel = "+ Add another row", rowNoun = "Row", allowAdd = true, lockExamples = false }) {
     const s = getStore();
     const wrap = h("div", { class: "ga-rows" });
     const rows = [];
@@ -545,8 +548,34 @@
         els[col.key] = input;
         grid.append(h("div", { class: "ga-field" }, h("label", { for: id }, col.label, h("span", { class: "ga-visually-hidden" }, ` — ${rowNoun.toLowerCase()} ${n}`)), input));
       }
-      const row = h("div", { class: "ga-row", "data-example": isExample ? "true" : null },
-        isExample ? h("div", { class: "ga-example-badge" }, "Example from the lesson — doesn't count toward the check") : null, grid);
+      const badge = isExample ? h("div", { class: "ga-example-badge" }, "Example from the lesson — doesn't count toward the check") : null;
+      const row = h("div", { class: "ga-row", "data-example": isExample ? "true" : null }, badge, grid);
+      if (isExample && lockExamples) {
+        const original = examples[rows.filter((r) => r.isExample).length];
+        const lock = () => {
+          for (const el of Object.values(els)) {
+            if (el.tagName === "SELECT") el.disabled = true;
+            else { el.readOnly = true; el.setAttribute("aria-readonly", "true"); }
+          }
+          row.setAttribute("data-locked", "true");
+          badge.textContent = "Example from the lesson — read-only, doesn't count toward the check";
+        };
+        const changed = original && columns.some((c) => String(values[c.key] == null ? "" : values[c.key]) !== String(original[c.key] == null ? "" : original[c.key]));
+        if (original && !changed) lock();
+        else if (changed) {
+          // Saved before examples were locked, and changed by the learner: keep it, explain, offer a restore.
+          const btn = h("button", { type: "button", class: "btn btn-ghost ga-restore-example" }, "Restore the original example");
+          const note = h("div", { class: "ga-example-changed" },
+            h("p", { class: "small" }, "You changed this example earlier, so it no longer shows the original situation. Your changes are kept. The task is about the original example: restore it to see the details the note should explain."), btn);
+          btn.addEventListener("click", () => {
+            for (const c of columns) els[c.key].value = original[c.key] == null ? "" : String(original[c.key]);
+            lock();
+            note.remove();
+            els[columns[0].key].dispatchEvent(new Event("input", { bubbles: true })); // saves the draft and re-checks
+          });
+          row.insertBefore(note, grid);
+        }
+      }
       rows.push({ els, isExample });
       wrap.append(row);
       return row;

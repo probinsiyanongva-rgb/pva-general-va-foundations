@@ -157,15 +157,38 @@
       { task: "Owner reviews and signs the $1,200 insurance renewal", owner: "Owner", priority: "High", due: "Thu (invoice due)", dependency: "Owner free only Thu 8–10 AM before site visits", status: "Not started", next: "Send the renewal papers to the owner" },
     ],
     startRows: 3,
+    lockExamples: true, // the two examples are the scenario the note must explain
   });
+  // noteRule (see validators.js fp-t6): every answer this page saves is tagged with the current
+  // conflict-note rule. An answer saved before the tag existed keeps the earlier check, so on load the
+  // checklist uses the stored answer's tag; the first edit (which is also what saves) switches to the
+  // current rule, so editing an old answer is checked under the current rule.
+  const t6Check = document.getElementById("t6Check");
+  const t6Stored = A.getStore().getRecord("fp-t6");
+  let t6NoteRule = t6Stored && t6Stored.answer && typeof t6Stored.answer === "object" ? t6Stored.answer.noteRule : V.__meta.helpers.FP_T6_NOTE_RULE;
+  const t6Edited = () => { t6NoteRule = V.__meta.helpers.FP_T6_NOTE_RULE; };
+  for (const el of [t6Check, t6Rows]) for (const ev of ["input", "change", "click"]) el.addEventListener(ev, t6Edited);
   A.WrittenWork({
-    container: document.getElementById("t6Check"),
+    container: t6Check,
     requirementId: "fp-t6",
     ruleName: "fp-t6",
     watch: [t6Rows],
-    fields: [{ key: "conflictNote", label: "Which tasks compete, and how would you resolve it with the owner?", type: "textarea", rows: 3 }],
-    collect: (inputs) => ({ rows: t6.getRows(), conflictNote: inputs.conflictNote.value }),
+    fields: [{ key: "conflictNote", label: "Note to the owner: which two tasks compete, why, and which should come first?", type: "textarea", rows: 3 }],
+    collect: (inputs) => ({ rows: t6.getRows(), conflictNote: inputs.conflictNote.value, ...(t6NoteRule === undefined ? {} : { noteRule: t6NoteRule }) }),
   });
+  // An example row changed before the examples were locked stays as saved. While one is still changed
+  // and the task is not complete, the feedback says how to get back to the original scenario.
+  const t6RestoreHint = h("p", { class: "small ga-restore-hint", "aria-live": "polite", hidden: "" },
+    "Your example rows were changed earlier, so they no longer show the situation this note is about. Use “Restore the original example” on each changed example row above, then write your note about the two original tasks: their Due and Depends on details show why they compete.");
+  const t6Status = t6Check.querySelector(".ga-status");
+  t6Status.after(t6RestoreHint);
+  const t6UpdateHint = () => {
+    const changed = [...t6Rows.querySelectorAll('.ga-row[data-example="true"]')].some((r) => r.getAttribute("data-locked") !== "true");
+    t6RestoreHint.hidden = !(changed && t6Status.classList.contains("is-missing"));
+  };
+  new MutationObserver(t6UpdateHint).observe(t6Status, { attributes: true, attributeFilter: ["class"], childList: true, characterData: true, subtree: true });
+  new MutationObserver(t6UpdateHint).observe(t6Rows, { attributes: true, attributeFilter: ["data-locked"], subtree: true });
+  t6UpdateHint();
 
   /* ---- Task 7: AI assistance (fp-t7) ---- */
   A.WrittenWork({
