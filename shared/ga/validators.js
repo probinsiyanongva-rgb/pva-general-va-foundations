@@ -175,9 +175,12 @@
     "Owner attends the start of the approved kitchen installation",
     "Owner reviews and signs the $1,200 insurance renewal",
   ];
-  // Answers saved by this version of the page carry noteRule: 2 (see final-project.js). Older saved
-  // answers have no tag and keep the earlier rule until the learner edits them (backward compatibility).
-  const FP_T6_NOTE_RULE = 2;
+  // Every saved answer keeps the rule it was saved under until the learner edits it, so a stricter rule
+  // never takes back a completion or a certificate. final-project.js tags each new or edited answer:
+  //   no tag  saved before the tag existed: the first check (t6LegacyNote) or rule 2
+  //   2       rule 2, unchanged since its release
+  //   3       current rule: a real request, with nothing already decided by the VA (AUD-005)
+  const FP_T6_NOTE_RULE = 3;
   // Words that say little about WHICH task is meant: they fit almost any task name.
   const T6_GENERIC = new Set(("owner owners attend attends attending start starts started approved approve " +
     "review reviews reviewing sign signs schedule scheduling prepare preparing make send update follow check " +
@@ -209,6 +212,9 @@
   // question mark needed), or asking/checking with the owner. Announcing a decision does not count.
   const T6_CHOICE_Q = /\b(?:which|or|first|prioriti[sz]e|priority|should i|do you want|would you like|prefer)\b/i;
   const T6_REQUEST = /\b(?:please|kindly|can you|could you|would you|let me know|need your|waiting for your|wait for your|i(?:'|’)?ll wait|awaiting your)\b[^.?!]{0,60}?\b(?:decide|decision|choose|pick|prioriti[sz]e|priority|which|instruction|instructions|direction|call|preference|confirm (?:which|what|whether|if i should)|tell me)\b/i;
+  // Rule 2 versions of the two checks above and below, frozen for answers saved under it. Do not edit.
+  const T6_REQUEST_V2 = /\b(?:please|kindly|can you|could you|would you|let me know|need your|waiting for your|wait for your|i(?:'|’)?ll wait|awaiting your)\b[^.?!]{0,60}?\b(?:decide|decision|choose|pick|prioriti[sz]e|priority|which|instruction|instructions|direction|call|preference|confirm|tell me)\b/i;
+  const T6_OWNER_DECIDES_V2 = /\b(?:ask(?:s|ed|ing)?|check(?:s|ed|ing)? with) (?:the |our )?(?:business )?owner\b|\bowner (?:to |can |should |must |will |needs to |has to )?(?:decide|choose|pick|prioriti[sz]e|confirm)\b|\bowner(?:'s|’s) (?:decision|call|choice|priority|direction|instruction|instructions)\b/i;
   // Mentioning the owner is not enough (AUD-005): "ask the owner to <something else>", "the owner can
   // confirm later" and a bare "the owner's decision" are not requests to decide.
   const T6_OWNER_DECIDES = new RegExp([
@@ -255,7 +261,7 @@
   const t6Settled = (sentences) => sentences.some((x) => T6_SETTLED.some((re) => re.test(x)) || T6_NO_NEED.some((re) => re.test(x)) || (T6_WILL.test(x) && !T6_DEPENDS.test(x)));
   // Explanation length: words of the learner's own, not counting the task names.
   const T6_MIN_OWN_WORDS = 6;
-  function t6Note(note, exampleTasks) {
+  function t6Note(note, exampleTasks, rule) { // rule: the noteRule the answer was saved under, if any
     const t = str(note);
     const noteStems = new Set(wordsOf(t).map(t6Stem));
     // Each example is named if the note uses one of its distinctive words (not a generic work word),
@@ -277,10 +283,11 @@
     // must be in the question itself: "I put X first. Is that okay?" only asks for confirmation.
     const sentences = t6Sentences(content);
     const requests = sentences.some((x) => (/\?/.test(x) && T6_CHOICE_Q.test(x)) || T6_REQUEST.test(x) || T6_OWNER_DECIDES.test(x));
-    const asksOwner = requests && !t6Settled(sentences);
+    const asksOwner = rule === FP_T6_NOTE_RULE ? requests && !t6Settled(sentences)
+      : (/\?/.test(content) && T6_CHOICE_Q.test(content)) || T6_REQUEST_V2.test(content) || T6_OWNER_DECIDES_V2.test(content);
     return { namesBoth, explains, asksOwner, ownWords };
   }
-  // The earlier rule's note check, kept only for answers saved before noteRule existed.
+  // The first note check, kept only for answers saved before noteRule existed.
   const t6LegacyNote = (t) => wordCount(t) >= 10 && /\binstall(?:ation|ations|ing|ed|s)?\b/i.test(t) && /\b(insurance|renewal)\b/i.test(t)
     && /\bowner(?:'s|’s)?\b/i.test(t) && /\b(ask(?:s|ed|ing)?|confirm(?:s|ed|ing)?|decid(?:e|es|ed|ing)|decision|choos(?:e|es|ing)|chose|prioriti[sz](?:e|es|ed|ing)|check(?:s|ed|ing)? with)\b/i.test(t);
 
@@ -758,10 +765,10 @@
       const fpOwner = (t) => meaningfulOwner(t) || /^\s*(the\s+)?(business\s+)?owner\s*$/i.test(str(t));
       const valid = rows.filter((r) => fpOwner(r.owner) && PRIORITIES.includes(norm(r.priority)) && STATUSES.includes(norm(r.status)) && wordCount(r.next) >= 2);
       const note = str(obj(a).conflictNote);
-      const n = t6Note(note, rowsOf(a).filter((r) => r.example === true).map((r) => str(r.task)));
-      // Backward compatibility: an answer saved before this rule (no noteRule tag) also passes if it
-      // met the earlier note check. Any edit re-saves the answer with the tag, so the current rule applies.
-      if (obj(a).noteRule !== FP_T6_NOTE_RULE && t6LegacyNote(note)) Object.assign(n, { namesBoth: true, explains: true, asksOwner: true });
+      const n = t6Note(note, rowsOf(a).filter((r) => r.example === true).map((r) => str(r.task)), obj(a).noteRule);
+      // Backward compatibility: an answer saved before the tag existed also passes if it met the first
+      // note check. Any edit re-saves the answer with the current tag, so the current rule applies.
+      if (![2, FP_T6_NOTE_RULE].includes(obj(a).noteRule) && t6LegacyNote(note)) Object.assign(n, { namesBoth: true, explains: true, asksOwner: true });
       return result([
         c("At least 3 tasks of your own (besides the examples)", rows.length >= 3),
         c("Each has an owner (a name or role), priority, status and next action", rows.length >= 3 && valid.length === rows.length),
