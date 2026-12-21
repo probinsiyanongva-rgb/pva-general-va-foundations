@@ -320,6 +320,89 @@ test("Final Project Task 6: one task, no reason, an irrelevant reason, too few o
   assert.ok(meta.some((m) => T6.WHY.test(m)) && meta.some((m) => T6.ASK.test(m)), meta);
 });
 
+// AUD-005: the three notes that passed through the real page on 21 Dec 2026.
+const T6_BOTH = "The installation and the insurance renewal both need the owner on Thursday 8-10 AM";
+const T6_FALSE_PASS = [
+  `${T6_BOTH}. I decided the installation comes first, and the owner can confirm later.`,
+  `${T6_BOTH}. I already moved the renewal to Friday, so the owner's decision is not needed.`,
+  `${T6_BOTH}. I put the installation first. Is that okay?`,
+];
+
+test("Final Project Task 6 (AUD-005): the three reported false passes fail only 'asks the owner to decide'", () => {
+  for (const n of T6_FALSE_PASS) T6.only(n, T6.ASK);
+});
+
+test("Final Project Task 6 (AUD-005): a decision already made, a confirmation request, no request, or 'no need to decide' each fail", () => {
+  for (const tail of [
+    // already decided, moved or prioritised, even when a choice question follows
+    ". I’ve decided to do the installation first. Do you prefer that?",
+    ". I have already rescheduled the renewal. Which one would you like to confirm first?",
+    ". I checked the calendar and moved the renewal to Friday. Which do you prefer?",
+    ". I took the liberty of moving the renewal to Friday. Which time do you prefer?",
+    ". Already moved the renewal to Friday. Should I tell the insurer first?",
+    ", so the renewal has been moved to Friday. Is the installation first okay?",
+    ". I gave priority to the installation. Is that the right choice or should I change it?",
+    ". The decision is already made: installation. Do you prefer that?",
+    ". I will move the renewal to Friday. Please let me know your decision.",
+    // asks only for confirmation
+    ". I put the installation first. Is that okay or not?",
+    ". I'm going to do the installation first. Is that okay with your priority?",
+    ". Please confirm the installation comes first.",
+    ". The installation will go first and the renewal will be on Friday. Is that okay?",
+    // mentions the owner without asking for a decision
+    ". The owner is very busy this week.",
+    ". The owner can confirm later.",
+    ". The owner's decision last week was to keep both.",
+    ". I asked the owner to attend both.",
+    // says the decision is unnecessary
+    ". The owner doesn't need to decide because I chose the installation first.",
+    ". No need to decide, I will handle the installation first.",
+    ". Your decision is no longer required. Installation or renewal, both are fine?",
+  ]) T6.only(T6_BOTH + tail, T6.ASK);
+});
+
+test("Final Project Task 6 (AUD-005): genuine escalations still pass, including ones that say nothing has been decided", () => {
+  for (const tail of [
+    ". Which should come first?",
+    ". Which one should be first at 8 a.m.?",
+    ". Which one should\ncome first?",
+    ". Please decide which task takes priority.",
+    ". Please confirm which one should come first.",
+    ". I need the owner's decision on which one goes first.",
+    ", so I am asking the owner to set the priority.",
+    ". I have not decided anything yet. Which should come first?",
+    ". I haven't moved either one. Please decide which goes first.",
+    ". I decided to ask you first: which one is the priority?",
+    ". I will not move anything until you decide. Which goes first?",
+    ". Once you choose, I will move the other one to Friday. Which should come first?",
+    ". I will put the one you choose first on the calendar. Which one is it?",
+    ". I can't choose without asking you. Which one should be first?",
+    ". Your decision is not needed until Wednesday, but please choose which goes first.",
+    // a recommendation, or a fact about someone else, is not the VA's decision
+    ". I recommend the installation first because the crew is booked, but it is your decision. Which would you like first?",
+    ". The insurer moved the renewal to Thursday. Which one comes first?",
+    ". I moved my other calls to make room, but there is still a clash. Which should come first?",
+    ". Should I move the renewal to Friday or keep it and move the installation?",
+  ]) assert.deepStrictEqual(T6.missing(T6_BOTH + tail), [], tail);
+});
+
+test("Final Project Task 6 (AUD-005): historical untagged answers keep the earlier check; editing one applies the current rule", () => {
+  const mem = () => ({ data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = String(v); } });
+  const { noteRule, ...untaggedBase } = T6.base;
+  // Accepted by the earlier rule, although it records a decision the VA made
+  const OLD = "The installation and the insurance renewal both need the owner, but I already decided to move the renewal, as the owner chose.";
+  const first = PVAGA.createProgress({ storage: mem(), rules: V });
+  assert.strictEqual(first.recordAttempt("fp-t6", { answer: { ...untaggedBase, conflictNote: OLD } }).passed, true);
+  const restored = PVAGA.createProgress({ storage: mem(), rules: V });
+  assert.strictEqual(restored.restoreBackup(first.exportBackup(), { confirmed: true }).ok, true);
+  assert.strictEqual(restored.requirementStatus("fp-t6").passed, true);
+  // The page tags every edited answer: the same text now fails, and a real request passes
+  const edit = (conflictNote) => restored.recordAttempt("fp-t6", { answer: { ...untaggedBase, conflictNote, noteRule: helpers.FP_T6_NOTE_RULE } }).passed;
+  assert.strictEqual(edit(OLD), false);
+  for (const n of T6_FALSE_PASS) assert.strictEqual(edit(n), false, n);
+  assert.strictEqual(edit(`${T6_BOTH}. Which should come first?`), true);
+});
+
 test("Final Project Task 6: compatibility — untagged (earlier) answers keep the earlier check; new or edited answers use the current one", () => {
   const weak = "The installation and the insurance renewal: I asked the owner to decide which goes first.";
   assert.deepStrictEqual(T6.legacy(weak), [], "existing completed work stays complete");

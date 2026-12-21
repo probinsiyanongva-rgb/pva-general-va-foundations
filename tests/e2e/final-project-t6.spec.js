@@ -201,3 +201,48 @@ test("Task 6: a legacy backup restores as a completion; the same wording from a 
   expect(r.passed).toBe(false); expect(r.next).toBe(false); expect(r.tag).toBe(2);
   expect(r.lines.find((l) => /explains why they compete/.test(l))).toMatch(/Missing/);
 });
+
+test("Task 6 (AUD-005): notes where the VA already decided are rejected on the page; a real request passes; a restored old answer is checked once edited", async ({ page }) => {
+  const BOTH = "The installation and the insurance renewal both need the owner on Thursday 8-10 AM";
+  const REJECT = [
+    `${BOTH}. I decided the installation comes first, and the owner can confirm later.`,
+    `${BOTH}. I already moved the renewal to Friday, so the owner's decision is not needed.`,
+    `${BOTH}. I put the installation first. Is that okay?`,
+  ];
+  const VALID = `${BOTH}. Please decide which task takes priority.`;
+  const note = () => panel(page).getByLabel(NOTE);
+  await toTask6(page);
+  await FP_STEPS[7](page);
+  for (const text of REJECT) {
+    await note().fill(text);
+    const r = await look(page);
+    expect(r.passed, text).toBe(false); expect(r.next, text).toBe(false); expect(r.tag).toBe(2);
+    expect(r.lines.filter((l) => /Missing/.test(l)), text).toEqual([expect.stringMatching(/asks the owner to decide/)]);
+  }
+  // Reloading or leaving and returning does not let a rejected note through
+  await page.reload();
+  let r = await look(page);
+  expect(r.passed).toBe(false); expect(r.next).toBe(false); expect(r.tag).toBe(2);
+  // Typed on the keyboard rather than filled
+  await note().fill("");
+  await note().pressSequentially(VALID);
+  r = await look(page);
+  expect(r.passed).toBe(true); expect(r.next).toBe(true); expect(r.lines.every((l) => /Present/.test(l))).toBe(true);
+  // An answer from before the noteRule tag, restored from a backup: complete until edited
+  const OLD = "The installation and the insurance renewal both need the owner, but I already decided to move the renewal, as the owner chose.";
+  const backup = await page.evaluate((old) => {
+    const b = JSON.parse(PVAGAActivities.getStore().exportBackup());
+    delete b.state.records["fp-t6"].answer.noteRule;
+    b.state.records["fp-t6"].answer.conflictNote = old;
+    b.state.drafts["fp-t6:conflictnote"] = old;
+    return JSON.stringify(b);
+  }, OLD);
+  await page.evaluate(() => localStorage.clear()); await page.reload();
+  expect((await page.evaluate((b) => PVAGAActivities.getStore().restoreBackup(b, { confirmed: true }), backup)).ok).toBe(true);
+  await page.reload();
+  r = await look(page);
+  expect(r.passed).toBe(true); expect(r.next).toBe(true); expect(r.tag).toBe(undefined);
+  await note().press("End"); await page.keyboard.type(" ");
+  r = await look(page);
+  expect(r.passed).toBe(false); expect(r.next).toBe(false); expect(r.tag).toBe(2);
+});

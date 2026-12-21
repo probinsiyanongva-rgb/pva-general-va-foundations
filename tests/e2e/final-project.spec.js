@@ -269,6 +269,63 @@ test("report: print sheet and .html download hold every task, name, date and dis
   await expect(page.locator("#downloadReportBtn")).toBeEnabled();
 });
 
+test("downloaded report (AUD-001): no page overflow at 320 and 375 px; every table cell reachable; print shows full tables", async ({ page, browser }, testInfo) => {
+  await fresh(page);
+  await walk(page);
+  await expect(label(page)).toHaveText("Complete");
+  await page.locator("#reportName").fill("Ana Report-Name");
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.locator("#downloadReportBtn").click()]);
+  const file = testInfo.outputPath("report.html");
+  await dl.saveAs(file);
+  const ctx = await browser.newContext({ offline: true });
+  const rep = await ctx.newPage();
+  await rep.goto(require("url").pathToFileURL(file).href);
+  const overflow = () => rep.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const cells = () => rep.locator("th, td").allInnerTexts();
+  const desktop = await cells();
+  expect(await rep.locator("table").count()).toBe(9); // Tasks 1–8 and the checklist
+  expect(desktop.length).toBeGreaterThan(150);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  if (SHOTS) await rep.screenshot({ path: `${SHOTS}/FP-report-desktop.png`, fullPage: true });
+  for (const width of [320, 375]) {
+    await rep.setViewportSize({ width, height: 800 });
+    expect(await overflow(), `${width}px`).toBeLessThanOrEqual(0);
+    expect(await cells()).toEqual(desktop); // nothing hidden or shortened
+    // Every cell can be scrolled into view inside its own table box
+    const unreachable = await rep.evaluate(() => {
+      const out = [];
+      for (const box of document.querySelectorAll(".table-wrap")) {
+        for (const c of box.querySelectorAll("th, td")) {
+          box.scrollLeft = 0;
+          const b = box.getBoundingClientRect();
+          box.scrollLeft = c.getBoundingClientRect().left - b.left;
+          const r = c.getBoundingClientRect();
+          if (r.width === 0 || r.left < b.left - 1 || (r.right > b.right + 1 && r.width <= b.width)) out.push(c.textContent);
+        }
+        box.scrollLeft = 0;
+      }
+      return out;
+    });
+    expect(unreachable).toEqual([]);
+    if (SHOTS) await rep.screenshot({ path: `${SHOTS}/FP-report-${width}.png`, fullPage: true });
+  }
+  // The scrolling boxes work from the keyboard and have names
+  const wide = rep.getByRole("region", { name: "Task 3 — Cleaned customer records" });
+  await wide.focus();
+  await rep.keyboard.press("ArrowRight");
+  await expect.poll(() => wide.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+  const bad = (await new AxeBuilder({ page: rep }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations.filter((v) => ["serious", "critical"].includes(v.impact)).map((v) => v.id);
+  expect(bad).toEqual([]);
+  // Print: A4 portrait text width; no scroll boxes, no clipped tables
+  await rep.setViewportSize({ width: 794, height: 1123 });
+  await rep.emulateMedia({ media: "print" });
+  expect(await rep.locator(".table-wrap").evaluateAll((els) => els.filter((e) => getComputedStyle(e).overflowX !== "visible" || e.scrollWidth > e.clientWidth).length)).toBe(0);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  const pdf = await rep.pdf({ format: "A4" });
+  expect((pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length).toBeGreaterThan(1);
+  await ctx.close();
+});
+
 test("completion wording states how many lessons remain (Q13)", async ({ page }) => {
   await fresh(page);
   await walk(page);

@@ -919,11 +919,12 @@
   const escHTML = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
   const REPORT_FOOTER = "Training work sample — fictional client. Not paid client work. Probinsiyanong VA · General Administrative VA — Beginner Foundations. Written work is checked for required parts only; it is not individually reviewed.";
   // Same sections as printWorkSample. No scripts, no external requests; every learner value is escaped.
+  // Wide tables scroll inside their own box on narrow screens (AUD-001); print shows them in full.
   function reportHTML({ title, subtitle, sections, learnerName, date = new Date() }) {
     const when = date.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
     const cell = (v) => (v == null || v === "" ? "—" : escHTML(v));
     const body = sections.map((sec) => `<h2>${escHTML(sec.heading)}</h2>` + (sec.table
-      ? `<table><thead><tr>${sec.table.columns.map((c) => `<th>${escHTML(c)}</th>`).join("")}</tr></thead><tbody>${sec.table.rows.map((r) => `<tr>${r.map((v) => `<td>${cell(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`
+      ? `<div class="table-wrap" role="region" aria-label="${escHTML(sec.heading)}" tabindex="0"><table><thead><tr>${sec.table.columns.map((c) => `<th>${escHTML(c)}</th>`).join("")}</tr></thead><tbody>${sec.table.rows.map((r) => `<tr>${r.map((v) => `<td>${cell(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
       : `<p class="text">${cell(sec.text)}</p>`)).join("\n");
     const meta = [subtitle, learnerName ? `Learner: ${learnerName}` : null, `Report date ${when}`].filter(Boolean).map(escHTML).join(" · ");
     return `<!DOCTYPE html>
@@ -932,10 +933,11 @@
 <style>
 body{font-family:Georgia,"Times New Roman",serif;color:#1f2a24;max-width:860px;margin:32px auto;padding:0 20px;line-height:1.5}
 h1{font-size:1.6rem;margin:0 0 4px}h2{font-size:1.15rem;margin:26px 0 8px;border-bottom:1px solid #c9cfc3;padding-bottom:4px}
-.meta{color:#4a554e;margin:0 0 18px}.text{white-space:pre-wrap;margin:0}
+.meta{color:#4a554e;margin:0 0 18px}.text{white-space:pre-wrap;margin:0}.meta,.text{overflow-wrap:anywhere}
+.table-wrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{border:1px solid #c9cfc3;padding:6px 8px;text-align:left;vertical-align:top;white-space:pre-wrap}
 th{background:#f1f3ee}.footer{margin-top:30px;font-size:.85rem;color:#4a554e;border-top:1px solid #c9cfc3;padding-top:10px}
-@media print{body{margin:0}}
+@media print{body{margin:0}.table-wrap{overflow:visible}}
 </style></head>
 <body>
 <h1>${escHTML(title)}</h1>

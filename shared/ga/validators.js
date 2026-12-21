@@ -208,8 +208,51 @@
   // Asking the owner for a decision: a choice question, a polite request for a decision (no
   // question mark needed), or asking/checking with the owner. Announcing a decision does not count.
   const T6_CHOICE_Q = /\b(?:which|or|first|prioriti[sz]e|priority|should i|do you want|would you like|prefer)\b/i;
-  const T6_REQUEST = /\b(?:please|kindly|can you|could you|would you|let me know|need your|waiting for your|wait for your|i(?:'|’)?ll wait|awaiting your)\b[^.?!]{0,60}?\b(?:decide|decision|choose|pick|prioriti[sz]e|priority|which|instruction|instructions|direction|call|preference|confirm|tell me)\b/i;
-  const T6_OWNER_DECIDES = /\b(?:ask(?:s|ed|ing)?|check(?:s|ed|ing)? with) (?:the |our )?(?:business )?owner\b|\bowner (?:to |can |should |must |will |needs to |has to )?(?:decide|choose|pick|prioriti[sz]e|confirm)\b|\bowner(?:'s|’s) (?:decision|call|choice|priority|direction|instruction|instructions)\b/i;
+  const T6_REQUEST = /\b(?:please|kindly|can you|could you|would you|let me know|need your|waiting for your|wait for your|i(?:'|’)?ll wait|awaiting your)\b[^.?!]{0,60}?\b(?:decide|decision|choose|pick|prioriti[sz]e|priority|which|instruction|instructions|direction|call|preference|confirm (?:which|what|whether|if i should)|tell me)\b/i;
+  // Mentioning the owner is not enough (AUD-005): "ask the owner to <something else>", "the owner can
+  // confirm later" and a bare "the owner's decision" are not requests to decide.
+  const T6_OWNER_DECIDES = new RegExp([
+    String.raw`\b(?:ask(?:s|ed|ing)?|check(?:s|ed|ing)? with) (?:the |our )?(?:business )?owner\b(?! (?:to|if (?:he|she|they)(?: can| could)?) (?!decide|choose|pick|prioriti|confirm (?:which|what)|tell|say|let|advise|select|rank|give|make|set|settle|determine|please|kindly))`,
+    String.raw`\bowner (?:to |can |should |must |will |needs to |has to )?(?:decide|choose|pick|prioriti[sz]e|confirm (?:which|what|whether))\b`,
+    String.raw`\b(?:need|needs|await|awaiting|wait(?:ing)? (?:for|on)|ask(?:ed|ing)? for|request(?:ed|ing)?|get|up to|leave|leaving|pending|this is|it is|it's|please)\b[^.?!]{0,30}?\bowner's (?:decision|call|choice|priority|direction|instructions?)\b`,
+  ].join("|"), "i");
+  // The VA has already settled it (AUD-005). Any of these means the owner is not being asked to
+  // decide, whatever else the note says. Checked per sentence, on lower-case text.
+  const T6_WHO = "(?:i|we|(?:the )?va)(?:'ve| have| had)?";
+  const T6_ADV = "(?: (?:already|just|now|also|simply|then|so|went ahead and|have|went on and))*";
+  const T6_PAST = [
+    // decided / chose something — but not "decided to ask you", "decided you should choose"
+    "(?:decided|chose|chosen|picked|selected|determined|settled on)\\b(?! (?:nothing|neither|not to|that (?:you|the owner)|you|the owner|(?:it is |it's )?(?:best |better )?to (?:ask|check|let|leave|escalate|wait|consult|message|contact|inform|flag|raise|bring|report|hold|send|write|seek|get|request|refer|not)))",
+    // moved one of the tasks — but not the VA's other work
+    "(?:re-?scheduled|moved|postponed|pushed|delayed|shifted|swapped|cancell?ed|deferred|bumped)\\b(?! (?:nothing|neither|my|other|another|some|everything else|all (?:my|other)))",
+    // put one of them first
+    "(?:prioriti[sz]ed|took the liberty of|went with|gone with|gave priority|given priority)\\b",
+    "(?:put|placed|set|made|ranked|scheduled|booked|did|done|finished|completed|handled|started|marked|listed)\\b(?:(?!\\b(?:both|which|whichever)\\b)[^;:]){1,70}?\\b(?:first|ahead of|(?:top|higher|main|the) priority)\\b",
+  ].join("|");
+  const T6_SETTLED = [
+    new RegExp(`(?<!\\b(?:if|should|could|had|whether) )\\b${T6_WHO}${T6_ADV} (?:${T6_PAST})`),
+    // the same with the subject left out: "Already moved the renewal", "I checked and moved the renewal"
+    new RegExp(`^\\W*(?:so |and |but )?(?:already|just) (?:${T6_PAST})`),
+    new RegExp(`^\\W*(?:decided|moved|rescheduled|postponed|prioriti[sz]ed)\\b(?! to (?:ask|check|let|escalate|wait))`),
+    new RegExp(`\\b${T6_WHO} [^,;]{1,50} (?:and|then)${T6_ADV} (?:${T6_PAST})`),
+    /\bso\b[^;]{0,60}\b(?:has been|have been|was|is|are|were)(?: already| now)? (?:re-?scheduled|moved|postponed|pushed|delayed)\b/,
+    /\bmy (?:decision|choice) (?:is|was)\b(?! (?:to (?:ask|wait|let|check|escalate)|pending|yours|up to))/,
+    /\b(?:decision|choice|priority) (?:is|was|has been|have been)(?: already)? (?:made|final|settled|decided|set|taken)\b/,
+  ];
+  // Announcing what the VA will do. Allowed when it depends on the owner ("once you choose, I will …").
+  const T6_WILL = /\b(?:i|we)(?:'ll| will|'m going to| am going to|'m| am)(?: (?:just|now|already|also|then|go ahead and))* (?:(?:re-?schedul(?:e|ing)|mov(?:e|ing)|postpon(?:e|ing)|push(?:ing)?|delay(?:ing)?|prioriti[sz](?:e|ing)|go(?:ing)? with)\b(?! (?:nothing|neither|my|other|another|some))|(?:do|doing|put|putting|handle|handling|finish|finishing|complete|completing|start|starting|book|booking|schedule|scheduling|attend|attending)\b[^;:]{1,70}?\bfirst\b)/;
+  const T6_DEPENDS = /\b(?:if|once|unless|when(?:ever)? (?:you|i hear|the owner)|after (?:you|the owner|your|hearing)|until (?:you|i hear|the owner|your)|before (?:you|the owner)|as soon as|whichever|whatever|which|depending|based on|according to|you (?:choose|pick|decide|prefer|want))\b/;
+  // Saying the owner need not decide. "not needed until …" is about timing, so it does not count.
+  const T6_LATER = "(?! (?:until|before|today|right away|immediately))";
+  const T6_NO_NEED = [
+    new RegExp(`\\b(?:owner|owner's|your?|his|her|their) (?:[a-z]+ )?(?:decision|approval|input|call|choice|answer|reply|instructions?|confirmation)\\b[^,;]{0,20}?(?:\\b(?:not|no longer|never)\\b|n't)(?: be| really| even)* (?:needed|need|necessary|required|matter)\\b${T6_LATER}`),
+    /\b(?:decision|approval|input|choice|answer|reply|confirmation) (?:is|was|will be) (?:unnecessary|optional)\b/,
+    new RegExp(`\\b(?:owner|you|he|she|they)(?: do| does| did| will| would)?(?: not|n't| no longer|'ll not) (?:need to|needs to|have to|has to|need|must) (?:decide|choose|pick|prioriti[sz]e|answer|reply|respond|worry|do anything|make (?:a|the|any) (?:decision|choice))\\b${T6_LATER}`),
+    new RegExp(`\\bno need (?:for (?:the owner|you|your|an?|any) ?|to )(?:to )?(?:[a-z']+ )?(?:decide|choose|pick|ask|answer|reply|respond|worry|decision|approval|input|choice)\\b${T6_LATER}`),
+    /^(?!.*(?:n't|\bnot\b|\bnever\b|cannot)).*\bwithout (?:asking|waiting for|checking with|bothering|consulting) (?:the owner|you)\b/,
+  ];
+  const t6Sentences = (t) => t.replace(/\n(?=\s*[A-Z\n•-])/g, ".\n").replace(/\s+/g, " ").toLowerCase().replace(/[’‘`]/g, "'").replace(/\b([ap])\.\s?m\b\.?/g, "$1m").replace(/(\d)\.(?=\d)/g, "$1").match(/[^.?!]+[.?!]*/g) || [];
+  const t6Settled = (sentences) => sentences.some((x) => T6_SETTLED.some((re) => re.test(x)) || T6_NO_NEED.some((re) => re.test(x)) || (T6_WILL.test(x) && !T6_DEPENDS.test(x)));
   // Explanation length: words of the learner's own, not counting the task names.
   const T6_MIN_OWN_WORDS = 6;
   function t6Note(note, exampleTasks) {
@@ -230,7 +273,11 @@
     const ownWords = wordsOf(content).filter((w) => !titleStems.has(t6Stem(w))).length;
     const reason = T6_REASON.some((re) => re.test(said)) || (T6_CONFLICT_WORD.test(said) && hasWhen(said));
     const explains = ownWords >= T6_MIN_OWN_WORDS && reason;
-    const asksOwner = (/\?/.test(content) && T6_CHOICE_Q.test(content)) || T6_REQUEST.test(content) || T6_OWNER_DECIDES.test(content);
+    // A real request for the owner's decision, and no sign that the VA has already decided. The choice
+    // must be in the question itself: "I put X first. Is that okay?" only asks for confirmation.
+    const sentences = t6Sentences(content);
+    const requests = sentences.some((x) => (/\?/.test(x) && T6_CHOICE_Q.test(x)) || T6_REQUEST.test(x) || T6_OWNER_DECIDES.test(x));
+    const asksOwner = requests && !t6Settled(sentences);
     return { namesBoth, explains, asksOwner, ownWords };
   }
   // The earlier rule's note check, kept only for answers saved before noteRule existed.

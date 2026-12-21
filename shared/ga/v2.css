@@ -145,6 +145,8 @@ body.ga-v2 .step-panel h2:focus-visible { outline: 3px solid var(--ga-focus); ou
 .ga-check { display: flex; gap: 10px; align-items: flex-start; background: #fff; border: 1.5px solid var(--ga-line-strong); border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; }
 .ga-check input { margin-top: 4px; width: 20px; height: 20px; }
 .ga-result-line { font-size: 0.9rem; margin-top: 6px; }
+/* A long filename in a note must wrap, or it stretches the fieldset past a phone screen (AUD-001). */
+.ga-check .ga-result-line { overflow-wrap: anywhere; }
 
 /* ---------- schedule activity (T4) ---------- */
 .ga-schedule-row { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
