@@ -3,10 +3,13 @@
 // - Example rows a learner changed before the lock are kept as saved (not reset), stay editable and
 //   offer "Restore the original example".
 // - The conflict note (the reported note, reload, backup restore).
+// - Every new or edited answer is saved with noteRule 3; unedited noteRule 2 answers keep their result,
+//   certificate and dates.
 // - Answers saved before the noteRule tag stay complete until edited, including via backup restore;
 //   a new learner using the earlier weak wording fails.
 const { test, expect } = require("@playwright/test");
 const { FP_STEPS } = require("./final-project-solution");
+const { KEY, build } = require("./progress-fixtures");
 const NOTE = "Note to the owner: which two tasks compete, why, and which should come first?";
 const CH = "prioritize if both replies arrive at the same time: Schedule customer walk-through or Prepare price comparison for supplier call? The note asks the owner to decide.";
 const WEAK = "The installation and the insurance renewal: I asked the owner to decide which goes first.";
@@ -70,7 +73,7 @@ test("Task 6: the two example rows are read-only for a new learner; learner rows
   await expect(own.getByLabel(/^Task/)).toBeEditable();
   await own.getByLabel(/^Task/).fill("Order replacement parts today");
   let r = await look(page);
-  expect(r.passed).toBe(true); expect(r.ex).toEqual(ORIGINAL); expect(r.tag).toBe(2);
+  expect(r.passed).toBe(true); expect(r.ex).toEqual(ORIGINAL); expect(r.tag).toBe(3);
   // Reload: still locked, still the originals, learner edit kept
   await page.reload();
   await expect(exRow(page, 0)).toHaveAttribute("data-locked", "true");
@@ -94,7 +97,7 @@ test("Task 6: example rows changed before the lock are kept as saved, and can be
   // The reported note, with her changed rows: only the explanation line is missing
   await panel(page).getByLabel(NOTE).fill(CH);
   let r = await look(page);
-  expect(r.next).toBe(false); expect(r.tag).toBe(2);
+  expect(r.next).toBe(false); expect(r.tag).toBe(3);
   expect(r.ex).toEqual(["Schedule customer walk-through", "Prepare price comparison for supplier call"]);
   expect(r.lines.filter((l) => /Missing/.test(l))).toEqual([expect.stringMatching(/explains why they compete/)]);
   // The rejection feedback tells the learner to use the restore option
@@ -120,7 +123,7 @@ test("Task 6: example rows changed before the lock are kept as saved, and can be
   expect(await panel(page).locator('.ga-row:not([data-example="true"])').evaluateAll((rows) => rows.map((x) => [...x.querySelectorAll("input,select,textarea")].map((i) => i.value)))).toEqual(ownBefore);
   await expect(panel(page).getByLabel(NOTE)).toHaveValue(noteBefore);
   expect(await page.evaluate(() => PVAGAActivities.getStore().getDraft("fp-t6:conflictnote", ""))).toBe(noteBefore);
-  expect(r.tag).toBe(2);
+  expect(r.tag).toBe(3);
   await expect(hint).toBeVisible(); // still incomplete, one example still changed
   await exRow(page, 1).locator(".ga-restore-example").click();
   r = await look(page);
@@ -147,7 +150,7 @@ test("Task 6: backup restore keeps changed example rows and the tagged answer", 
   expect((await page.evaluate((b) => PVAGAActivities.getStore().restoreBackup(b, { confirmed: true }), backup)).ok).toBe(true);
   await page.reload();
   const r = await look(page);
-  expect(r.passed).toBe(true); expect(r.tag).toBe(2);
+  expect(r.passed).toBe(true); expect(r.tag).toBe(3);
   await expect(exRow(page, 0).getByLabel(/^Task/)).toHaveValue("Schedule customer walk-through");
   await expect(exRow(page, 0).locator(".ga-restore-example")).toHaveCount(1);
 });
@@ -171,7 +174,7 @@ test("Task 6: an existing completion (untagged) stays complete until edited", as
   expect(r.lines.every((l) => /Present/.test(l))).toBe(true); // the checklist matches the stored status
   await panel(page).getByLabel(NOTE).fill(WEAK + " ");
   r = await look(page);
-  expect(r.passed).toBe(false); expect(r.tag).toBe(2);
+  expect(r.passed).toBe(false); expect(r.tag).toBe(3);
   await panel(page).getByLabel(NOTE).fill(GOOD_NOTE);
   expect((await look(page)).passed).toBe(true);
 });
@@ -198,6 +201,149 @@ test("Task 6: a legacy backup restores as a completion; the same wording from a 
   await FP_STEPS[7](page);
   await panel(page).getByLabel(NOTE).fill(WEAK);
   r = await look(page);
-  expect(r.passed).toBe(false); expect(r.next).toBe(false); expect(r.tag).toBe(2);
+  expect(r.passed).toBe(false); expect(r.next).toBe(false); expect(r.tag).toBe(3);
   expect(r.lines.find((l) => /explains why they compete/.test(l))).toMatch(/Missing/);
+});
+
+test("Task 6 (AUD-005): notes where the VA already decided are rejected on the page; a real request passes; a restored old answer is checked once edited", async ({ page }) => {
+  const BOTH = "The installation and the insurance renewal both need the owner on Thursday 8-10 AM";
+  const REJECT = [
+    `${BOTH}. I decided the installation comes first, and the owner can confirm later.`,
+    `${BOTH}. I already moved the renewal to Friday, so the owner's decision is not needed.`,
+    `${BOTH}. I put the installation first. Is that okay?`,
+  ];
+  const VALID = `${BOTH}. Please decide which task takes priority.`;
+  const note = () => panel(page).getByLabel(NOTE);
+  await toTask6(page);
+  await FP_STEPS[7](page);
+  for (const text of REJECT) {
+    await note().fill(text);
+    const r = await look(page);
+    expect(r.passed, text).toBe(false); expect(r.next, text).toBe(false); expect(r.tag).toBe(3);
+    expect(r.lines.filter((l) => /Missing/.test(l)), text).toEqual([expect.stringMatching(/asks the owner to decide/)]);
+  }
+  // Reloading or leaving and returning does not let a rejected note through
+  await page.reload();
+  let r = await look(page);
+  expect(r.passed).toBe(false); expect(r.next).toBe(false); expect(r.tag).toBe(3);
+  // Typed on the keyboard rather than filled
+  await note().fill("");
+  await note().pressSequentially(VALID);
+  r = await look(page);
+  expect(r.passed).toBe(true); expect(r.next).toBe(true); expect(r.lines.every((l) => /Present/.test(l))).toBe(true);
+  // An answer from before the noteRule tag, restored from a backup: complete until edited
+  const OLD = "The installation and the insurance renewal both need the owner, but I already decided to move the renewal, as the owner chose.";
+  const backup = await page.evaluate((old) => {
+    const b = JSON.parse(PVAGAActivities.getStore().exportBackup());
+    delete b.state.records["fp-t6"].answer.noteRule;
+    b.state.records["fp-t6"].answer.conflictNote = old;
+    b.state.drafts["fp-t6:conflictnote"] = old;
+    return JSON.stringify(b);
+  }, OLD);
+  await page.evaluate(() => localStorage.clear()); await page.reload();
+  expect((await page.evaluate((b) => PVAGAActivities.getStore().restoreBackup(b, { confirmed: true }), backup)).ok).toBe(true);
+  await page.reload();
+  r = await look(page);
+  expect(r.passed).toBe(true); expect(r.next).toBe(true); expect(r.tag).toBe(undefined);
+  await note().press("End"); await page.keyboard.type(" ");
+  r = await look(page);
+  expect(r.passed).toBe(false); expect(r.next).toBe(false); expect(r.tag).toBe(3);
+});
+
+// Opens the Final Project on Task 6 from wherever the page starts.
+async function openTask6(page) {
+  await page.goto("/final-project/");
+  for (let i = 0; i < 12; i++) {
+    const m = /^Step (\d+)/.exec(await page.locator("#stepLabel").innerText());
+    if (m && Number(m[1]) === 7) return;
+    await page.locator(m && Number(m[1]) < 7 ? "#nextBtn" : "#prevBtn").click();
+  }
+  throw new Error("Task 6 not reached");
+}
+
+test("Task 6 (AUD-005): a certified learner's unedited noteRule 2 answer keeps the certificate and dates through reload, a visit and backup restore; an edit applies noteRule 3", async ({ page }) => {
+  const T = "2026-12-15T02:00:00.000Z";
+  const OLD = "The installation and the insurance renewal both need the owner on Thursday 8-10 AM. I decided the installation comes first, and the owner can confirm later.";
+  const state = JSON.parse(build("all"));
+  const rec = state.records["fp-t6"];
+  Object.assign(rec.answer, { conflictNote: OLD, noteRule: 2 });
+  Object.assign(state.drafts, { "fp-t6:conflictnote": OLD, "fp-t6:rows": JSON.stringify(rec.answer.rows) });
+  state.finalProject = { completedAt: T, finishedAt: T };
+  state.cert = { name: "Maria Santos", ack: true, issuedAt: T, completedAt: T, code: "GA-1234-5678" };
+  await page.goto("/404-seed");
+  await page.evaluate(([k, v]) => { localStorage.clear(); localStorage.setItem(k, v); }, [KEY, JSON.stringify(state)]);
+  const saved = () => page.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); return { answer: s.records["fp-t6"].answer, status: s.records["fp-t6"].status, cert: s.cert, fp: s.finalProject }; }, KEY);
+  const certified = async () => {
+    await page.goto("/"); await expect(page.locator("#certStatus")).toHaveText("Ready");
+    await page.goto("/certificate/");
+    await expect(page.locator("#certificate")).toBeVisible();
+    await expect(page.locator("#certSheet")).toContainText("Completed 15 December 2026");
+    const s = await saved();
+    expect(s.answer.noteRule).toBe(2); expect(s.answer.conflictNote).toBe(OLD); expect(s.status).toBe("passed");
+    expect(s.cert).toEqual(state.cert); expect(s.fp).toEqual(state.finalProject);
+  };
+  await certified();
+  await page.reload();
+  await certified();
+  // Looking at Task 6, clicking in the note and moving on is not an edit
+  await openTask6(page);
+  let r = await look(page);
+  expect(r.passed).toBe(true); expect(r.next).toBe(true); expect(r.tag).toBe(2); expect(r.lines.every((l) => /Present/.test(l))).toBe(true);
+  await panel(page).getByLabel(NOTE).click();
+  await page.locator("#nextBtn").click();
+  await page.locator("#prevBtn").click();
+  await page.waitForTimeout(700);
+  await certified();
+  // Backup file, cleared browser, restore through the page
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Download progress backup/ }).click()]);
+  const file = await dl.path();
+  await page.evaluate(() => localStorage.clear()); await page.reload();
+  await expect(page.locator("#certificate")).toBeHidden();
+  await page.locator("#restoreFile").setInputFiles(file);
+  await page.getByRole("button", { name: "Replace my progress with this backup" }).click();
+  await expect(page.locator("#certStatusLine")).toContainText("Ready");
+  await certified();
+  // The first edit is saved with noteRule 3 and checked by it: the certificate locks, the dates stay
+  await openTask6(page);
+  await panel(page).getByLabel(NOTE).press("End"); await page.keyboard.type(" ");
+  r = await look(page);
+  expect(r.passed).toBe(false); expect(r.next).toBe(false); expect(r.tag).toBe(3);
+  expect(r.lines.filter((l) => /Missing/.test(l))).toEqual([expect.stringMatching(/asks the owner to decide/)]);
+  await page.goto("/certificate/");
+  await expect(page.locator("#certificate")).toBeHidden();
+  let s = await saved();
+  expect(s.cert.completedAt).toBe(T); expect(s.fp.completedAt).toBe(T);
+  // A real request, then Finish: certified again with the original date
+  await openTask6(page);
+  await panel(page).getByLabel(NOTE).fill(GOOD_NOTE);
+  expect((await look(page)).passed).toBe(true);
+  for (let i = 0; i < 5 && /^Step/.test(await page.locator("#stepLabel").innerText()); i++) await page.locator("#nextBtn").click();
+  await expect(page.locator("#stepLabel")).toHaveText("Complete");
+  await page.goto("/certificate/");
+  await expect(page.locator("#certSheet")).toContainText("Completed 15 December 2026");
+  s = await saved();
+  expect(s.answer.noteRule).toBe(3); expect(s.cert).toEqual(state.cert); expect(s.fp.completedAt).toBe(T);
+});
+
+test("Task 6 (AUD-005): a new learner's noteRule 3 answers keep their result through backup restore", async ({ page }) => {
+  await toTask6(page);
+  await FP_STEPS[7](page);
+  const roundTrip = async () => {
+    await page.waitForTimeout(900);
+    await page.goto("/certificate/");
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Download progress backup/ }).click()]);
+    const file = await dl.path();
+    await page.evaluate(() => localStorage.clear()); await page.reload();
+    await page.locator("#restoreFile").setInputFiles(file);
+    await page.getByRole("button", { name: "Replace my progress with this backup" }).click();
+    await expect(page.locator("#restoreNote")).toHaveText("Progress restored.");
+    await openTask6(page);
+    return look(page);
+  };
+  await panel(page).getByLabel(NOTE).fill("The installation and the insurance renewal both need the owner on Thursday 8-10 AM. I put the installation first. Is that okay?");
+  let r = await roundTrip();
+  expect(r.passed).toBe(false); expect(r.next).toBe(false); expect(r.tag).toBe(3);
+  await panel(page).getByLabel(NOTE).fill(GOOD_NOTE);
+  r = await roundTrip();
+  expect(r.passed).toBe(true); expect(r.next).toBe(true); expect(r.tag).toBe(3);
 });

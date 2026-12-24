@@ -169,3 +169,28 @@ test("course-wide: the correct answer's length position varies (no 'never the lo
   expect(pos.shortest / total).toBeGreaterThanOrEqual(0.1);
 });
 
+
+// AUD-001: the overflow test above measures each step before it is answered. Lesson 13 step 4 shows a
+// long filename only once the answer is right, so it is measured after the correct answer too.
+test("Lesson 13 step 4: no horizontal overflow after the correct answer at 320, 360, 375, 390 and 414 px", async ({ page }) => {
+  await fresh(page, 13);
+  for (let st = await stepNo(page); st.n < 4; st = await stepNo(page)) {
+    if (SOLUTIONS[13].steps[st.n]) await SOLUTIONS[13].steps[st.n](page);
+    await next(page).click();
+  }
+  await SOLUTIONS[13].steps[4](page);
+  const note = page.locator(".step-panel.active .ga-result-line", { hasText: "Invoice_Tracker_v2_final_reallyfinal.xlsx" });
+  await expect(note).toBeVisible();
+  await expect(next(page)).toBeEnabled();
+  const over = [];
+  for (const width of [320, 360, 375, 390, 414]) {
+    await page.setViewportSize({ width, height: 800 });
+    const m = await page.evaluate(() => {
+      const de = document.documentElement, box = document.querySelector(".step-panel.active .ga-identify").getBoundingClientRect();
+      return { page: de.scrollWidth - de.clientWidth, box: Math.ceil(box.right - de.clientWidth) };
+    });
+    if (m.page > 0 || m.box > 0) over.push(`${width}px: page ${m.page}px, answer box ${m.box}px`);
+    if (SHOTS && [320, 375].includes(width)) await page.screenshot({ path: `${SHOTS}/L13-step4-answered-${width}.png`, fullPage: true });
+  }
+  expect(over).toEqual([]);
+});

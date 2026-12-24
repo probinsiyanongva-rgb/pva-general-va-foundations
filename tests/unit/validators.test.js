@@ -247,17 +247,20 @@ test("Final Project Task 3: every untouched record fails at least one check unde
 // it names both example tasks (as shown in the table, renamed or not), explains why they compete
 // (a shared time, person or resource, not enough time, a shared dependency; 6+ words of the learner's
 // own besides the task names), and asks the owner to decide. Answers saved by the current page carry
-// noteRule: 2; untagged answers were saved before this rule and keep the earlier check (compatibility).
+// noteRule: 3. Answers saved as noteRule: 2, and older untagged ones, keep the check they were saved
+// under until edited (compatibility). missing() checks rule 2; current() checks the current rule.
 const T6 = (() => {
   const base = GOOD["fp-t6"];
   const RENAMED = base.rows.map((r, i) => (i === 0 ? { ...r, task: "Schedule customer walk-through", due: "Today 2 PM" } : i === 1 ? { ...r, task: "Prepare price comparison for supplier call", due: "Tomorrow 9 AM" } : r));
   const missing = (conflictNote, rows = base.rows, extra = { noteRule: 2 }) => ok("fp-t6", { ...base, rows, conflictNote, ...extra }).missing;
+  const current = (conflictNote, rows = base.rows) => missing(conflictNote, rows, { noteRule: helpers.FP_T6_NOTE_RULE });
   const legacy = (conflictNote, rows = base.rows) => { const { noteRule, ...rest } = base; return ok("fp-t6", { ...rest, rows, conflictNote }).missing; };
   const NAMES = /names both example tasks/, WHY = /explains why they compete/, ASK = /asks the owner to decide/;
   const only = (n, re, rows) => { const m = missing(n, rows); assert.deepStrictEqual(m.length, 1, `${n} -> ${m}`); assert.match(m[0], re, n); };
   // Charmagne's note, exactly as she wrote it (reported 10 Dec 2026)
   const CHARMAGNE = "prioritize if both replies arrive at the same time: Schedule customer walk-through or Prepare price comparison for supplier call? The note asks the owner to decide.";
-  return { base, RENAMED, missing, legacy, NAMES, WHY, ASK, only, CHARMAGNE };
+  const onlyNow = (n, re, rows) => { const m = current(n, rows); assert.deepStrictEqual(m.length, 1, `${n} -> ${m}`); assert.match(m[0], re, n); };
+  return { base, RENAMED, missing, current, onlyNow, legacy, NAMES, WHY, ASK, only, CHARMAGNE };
 })();
 
 test("Final Project Task 6: Charmagne's exact note fails only 'explains why they compete', with her table or the original one", () => {
@@ -283,7 +286,7 @@ test("Final Project Task 6: genuine notes pass, in plain or simple English, with
     "The installation and the insurance renewal both need your time on Thursday morning. Should I complete the installation booking first?",
     "Both the installation and the insurance renewal need you on Thursday 8-10 AM. Which task would you like me to prioritize?",
     GOOD["fp-t6"].conflictNote,
-  ]) assert.deepStrictEqual(T6.missing(n), [], n);
+  ]) for (const check of [T6.missing, T6.current]) assert.deepStrictEqual(check(n), [], n);
 });
 
 test("Final Project Task 6: renamed example tasks referenced naturally pass; generic work words do not name a task", () => {
@@ -292,7 +295,7 @@ test("Final Project Task 6: renamed example tasks referenced naturally pass; gen
     "I only have one hour left today to finish Schedule customer walk-through before 2 PM and gather numbers for Prepare price comparison for supplier call before tomorrow's 9 AM meeting. Which one should I tackle first?",
     "Both the customer walk-through scheduling and the supplier price comparison require waiting on external emails this afternoon, and I won't have enough time to finish both before 5 PM. Could you let me know your top priority?",
     "Boss, I cannot finish Schedule customer walk-through and Prepare price comparison for supplier call today because I only have 1 hour left. Please tell me which one to do first.",
-  ]) assert.deepStrictEqual(T6.missing(n, T6.RENAMED), [], n);
+  ]) for (const check of [T6.missing, T6.current]) assert.deepStrictEqual(check(n, T6.RENAMED), [], n);
   // "call" in "another client call" is not the supplier call task
   T6.only("Schedule customer walk-through is due at 2 PM today, and I have another urgent client call at the same time. Which should I prioritize?", T6.NAMES, T6.RENAMED);
   // An original name still counts after renaming; a cleared example row still matches its original name
@@ -318,6 +321,176 @@ test("Final Project Task 6: one task, no reason, an irrelevant reason, too few o
   // Copying the checklist wording is not a note
   const meta = T6.missing("The note names the installation and the insurance renewal. The note explains the conflict. The note asks the owner to decide.");
   assert.ok(meta.some((m) => T6.WHY.test(m)) && meta.some((m) => T6.ASK.test(m)), meta);
+});
+
+// AUD-005: the three notes that passed through the real page on 21 Dec 2026.
+const T6_BOTH = "The installation and the insurance renewal both need the owner on Thursday 8-10 AM";
+const T6_FALSE_PASS = [
+  `${T6_BOTH}. I decided the installation comes first, and the owner can confirm later.`,
+  `${T6_BOTH}. I already moved the renewal to Friday, so the owner's decision is not needed.`,
+  `${T6_BOTH}. I put the installation first. Is that okay?`,
+];
+
+test("Final Project Task 6 (AUD-005): the three reported false passes fail only 'asks the owner to decide'", () => {
+  for (const n of T6_FALSE_PASS) T6.onlyNow(n, T6.ASK);
+});
+
+test("Final Project Task 6 (AUD-005): a decision already made, a confirmation request, no request, or 'no need to decide' each fail", () => {
+  for (const tail of [
+    // already decided, moved or prioritised, even when a choice question follows
+    ". I’ve decided to do the installation first. Do you prefer that?",
+    ". I have already rescheduled the renewal. Which one would you like to confirm first?",
+    ". I checked the calendar and moved the renewal to Friday. Which do you prefer?",
+    ". I took the liberty of moving the renewal to Friday. Which time do you prefer?",
+    ". Already moved the renewal to Friday. Should I tell the insurer first?",
+    ", so the renewal has been moved to Friday. Is the installation first okay?",
+    ". I gave priority to the installation. Is that the right choice or should I change it?",
+    ". The decision is already made: installation. Do you prefer that?",
+    ". I will move the renewal to Friday. Please let me know your decision.",
+    // asks only for confirmation
+    ". I put the installation first. Is that okay or not?",
+    ". I'm going to do the installation first. Is that okay with your priority?",
+    ". Please confirm the installation comes first.",
+    ". The installation will go first and the renewal will be on Friday. Is that okay?",
+    // mentions the owner without asking for a decision
+    ". The owner is very busy this week.",
+    ". The owner can confirm later.",
+    ". The owner's decision last week was to keep both.",
+    ". I asked the owner to attend both.",
+    // says the decision is unnecessary
+    ". The owner doesn't need to decide because I chose the installation first.",
+    ". No need to decide, I will handle the installation first.",
+    ". Your decision is no longer required. Installation or renewal, both are fine?",
+  ]) T6.onlyNow(T6_BOTH + tail, T6.ASK);
+});
+
+test("Final Project Task 6 (AUD-005): genuine escalations still pass, including ones that say nothing has been decided", () => {
+  for (const tail of [
+    ". Which should come first?",
+    ". Which one should be first at 8 a.m.?",
+    ". Which one should\ncome first?",
+    ". Please decide which task takes priority.",
+    ". Please confirm which one should come first.",
+    ". I need the owner's decision on which one goes first.",
+    ", so I am asking the owner to set the priority.",
+    ". I have not decided anything yet. Which should come first?",
+    ". I haven't moved either one. Please decide which goes first.",
+    ". I decided to ask you first: which one is the priority?",
+    ". I will not move anything until you decide. Which goes first?",
+    ". Once you choose, I will move the other one to Friday. Which should come first?",
+    ". I will put the one you choose first on the calendar. Which one is it?",
+    ". I can't choose without asking you. Which one should be first?",
+    ". Your decision is not needed until Wednesday, but please choose which goes first.",
+    // a recommendation, or a fact about someone else, is not the VA's decision
+    ". I recommend the installation first because the crew is booked, but it is your decision. Which would you like first?",
+    ". The insurer moved the renewal to Thursday. Which one comes first?",
+    ". I moved my other calls to make room, but there is still a clash. Which should come first?",
+    ". Should I move the renewal to Friday or keep it and move the installation?",
+  ]) assert.deepStrictEqual(T6.current(T6_BOTH + tail), [], tail);
+});
+
+test("Final Project Task 6 (AUD-005): historical untagged answers keep the earlier check; editing one applies the current rule", () => {
+  const mem = () => ({ data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = String(v); } });
+  const { noteRule, ...untaggedBase } = T6.base;
+  // Accepted by the earlier rule, although it records a decision the VA made
+  const OLD = "The installation and the insurance renewal both need the owner, but I already decided to move the renewal, as the owner chose.";
+  const first = PVAGA.createProgress({ storage: mem(), rules: V });
+  assert.strictEqual(first.recordAttempt("fp-t6", { answer: { ...untaggedBase, conflictNote: OLD } }).passed, true);
+  const restored = PVAGA.createProgress({ storage: mem(), rules: V });
+  assert.strictEqual(restored.restoreBackup(first.exportBackup(), { confirmed: true }).ok, true);
+  assert.strictEqual(restored.requirementStatus("fp-t6").passed, true);
+  // The page tags every edited answer: the same text now fails, and a real request passes
+  const edit = (conflictNote) => restored.recordAttempt("fp-t6", { answer: { ...untaggedBase, conflictNote, noteRule: helpers.FP_T6_NOTE_RULE } }).passed;
+  assert.strictEqual(edit(OLD), false);
+  for (const n of T6_FALSE_PASS) assert.strictEqual(edit(n), false, n);
+  assert.strictEqual(edit(`${T6_BOTH}. Which should come first?`), true);
+});
+
+// ---- noteRule 2 answers saved before rule 3 keep their result until edited ----
+const memStore = () => ({ data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = String(v); } });
+// A whole course completed and certified on 15 Dec 2026 whose Task 6 answer is `answer`.
+function certifiedLearner(answer) {
+  const storage = memStore();
+  let t = "2026-12-15T02:00:00.000Z";
+  const open = () => PVAGA.createProgress({ storage, rules: V, now: () => t });
+  const p = open();
+  const pass = (r) => p.recordAttempt(r.id, r.id === "fp-t6" ? { answer } : r.rule ? { answer: GOOD[r.rule] } : { passed: true });
+  for (const l of PVAGA.manifest.lessons) { l.requirements.forEach(pass); p.markLessonComplete(l.n); }
+  PVAGA.manifest.finalProject.requirements.forEach(pass);
+  assert.strictEqual(p.markFinalProjectComplete().ok, true);
+  p.setCertName("Maria Santos"); p.setCertAck(true);
+  assert.strictEqual(p.issueCertificate().ok, true);
+  t = "2026-12-22T09:00:00.000Z"; // everything after this happens a week later
+  return { p, open, storage };
+}
+const rule2 = (conflictNote) => ({ ...T6.base, conflictNote, noteRule: 2 });
+const rule3 = (conflictNote) => ({ ...T6.base, conflictNote, noteRule: 3 });
+
+test("Final Project Task 6: rule 2 is frozen — same result as when it was released, for accepted and rejected notes", () => {
+  assert.strictEqual(helpers.FP_T6_NOTE_RULE, 3);
+  const accepted = [...T6_FALSE_PASS, `${T6_BOTH}. Which should come first?`, `${T6_BOTH}. The owner can confirm later.`, `${T6_BOTH}. Please confirm the installation comes first.`,
+    `${T6_BOTH}. The owner's decision last week was to keep both.`, `${T6_BOTH}. I asked the owner to attend both.`, `${T6_BOTH}. No need to decide, the owner's call is optional.`];
+  const rejected = [`${T6_BOTH}.`, `${T6_BOTH}, so I moved the renewal to Friday.`, `${T6_BOTH}. The owner is very busy this week.`, `${T6_BOTH}. Is that okay?`];
+  for (const n of accepted) assert.deepStrictEqual(T6.missing(n), [], n);
+  for (const n of rejected) T6.only(n, T6.ASK);
+  // Untagged answers accepted by rule 2 wording alone (not by the first check) also still pass
+  assert.deepStrictEqual(T6.legacy(`${T6_BOTH}. I put the installation first. Is that okay?`), []);
+});
+
+test("Final Project Task 6: a certified learner's unedited rule 2 answer keeps completion, certificate and dates, after reload and backup restore", () => {
+  for (const note of T6_FALSE_PASS) {
+    const { p, open } = certifiedLearner(rule2(note));
+    const before = p.snapshot();
+    const check = (s, how) => {
+      assert.strictEqual(s.requirementStatus("fp-t6").passed, true, how);
+      assert.strictEqual(s.isCertificateEligible(), true, how);
+      assert.deepStrictEqual(s.snapshot().cert, before.cert, how); // name, code, issue and completion dates
+      assert.deepStrictEqual(s.snapshot().finalProject, before.finalProject, how);
+      assert.deepStrictEqual(s.getRecord("fp-t6"), before.records["fp-t6"], how); // still noteRule 2, same text
+    };
+    check(open(), "reload");
+    const other = PVAGA.createProgress({ storage: memStore(), rules: V });
+    assert.strictEqual(other.restoreBackup(p.exportBackup(), { confirmed: true }).ok, true);
+    check(other, "backup restore");
+    assert.strictEqual(before.cert.completedAt, "2026-12-15T02:00:00.000Z");
+  }
+});
+
+test("Final Project Task 6: editing a rule 2 answer applies rule 3; the original completion dates survive the lock and the fix", () => {
+  const { p, open } = certifiedLearner(rule2(T6_FALSE_PASS[0]));
+  const before = p.snapshot();
+  assert.strictEqual(p.recordAttempt("fp-t6", { answer: rule3(`${T6_FALSE_PASS[0]} `) }).passed, false);
+  let s = open();
+  assert.strictEqual(s.isCertificateEligible(), false);
+  assert.strictEqual(s.snapshot().finalProject.finishedAt, null);
+  assert.strictEqual(s.getCert().completedAt, before.cert.completedAt);
+  assert.strictEqual(s.snapshot().finalProject.completedAt, before.finalProject.completedAt);
+  // Fixed, then Finish pressed again: eligible, with the original dates and certificate details
+  assert.strictEqual(s.recordAttempt("fp-t6", { answer: rule3(`${T6_BOTH}. Which should come first?`) }).passed, true);
+  assert.strictEqual(s.isCertificateEligible(), false);
+  assert.strictEqual(s.markFinalProjectComplete().ok, true);
+  s = open();
+  assert.strictEqual(s.isCertificateEligible(), true);
+  assert.deepStrictEqual(s.getCert(), before.cert);
+  assert.strictEqual(s.snapshot().finalProject.completedAt, before.finalProject.completedAt);
+});
+
+test("Final Project Task 6: rule 3 answers are held to rule 3 after reload and backup restore, even if marked passed by hand", () => {
+  const storage = memStore();
+  const p = PVAGA.createProgress({ storage, rules: V });
+  for (const n of T6_FALSE_PASS) assert.strictEqual(p.recordAttempt("fp-t6", { answer: rule3(n) }).passed, false, n);
+  assert.strictEqual(PVAGA.createProgress({ storage, rules: V }).requirementStatus("fp-t6").passed, false);
+  const forged = JSON.parse(p.exportBackup());
+  Object.assign(forged.state.records["fp-t6"], { status: "passed", firstPassAt: "2026-12-22T09:00:00.000Z" });
+  const other = PVAGA.createProgress({ storage: memStore(), rules: V });
+  assert.strictEqual(other.restoreBackup(JSON.stringify(forged), { confirmed: true }).ok, true);
+  assert.strictEqual(other.requirementStatus("fp-t6").passed, false);
+  // A valid rule 3 answer stays complete after restore
+  assert.strictEqual(p.recordAttempt("fp-t6", { answer: rule3(`${T6_BOTH}. Which should come first?`) }).passed, true);
+  const third = PVAGA.createProgress({ storage: memStore(), rules: V });
+  third.restoreBackup(p.exportBackup(), { confirmed: true });
+  assert.strictEqual(third.requirementStatus("fp-t6").passed, true);
+  assert.strictEqual(third.getRecord("fp-t6").answer.noteRule, 3);
 });
 
 test("Final Project Task 6: compatibility — untagged (earlier) answers keep the earlier check; new or edited answers use the current one", () => {
